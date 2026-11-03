@@ -36,8 +36,8 @@ enhancements.
     `loading` class. It always comes back, even after an error.
   - A server that can't be reached, or that crashes without a JSON reply, shows a clear message.
   - Recent trips are shown as a table. Clicking a trip (or pressing Enter on it) puts its start
-    and destination back into the form. History only stores the two locations, so the other
-    options stay as they are.
+    and destination back into the form and gets the directions again. History only stores the
+    two locations, so the other options stay as they are.
 
 - **F4, trip insights and results:**
   - Route flags are shown as road-warning badges, and the results use a responsive summary card

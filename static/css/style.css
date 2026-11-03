@@ -346,6 +346,11 @@ label.check input {
   color: var(--muted);
 }
 
+/* Recent trips: show that each row can be clicked. */
+.history-row { cursor: pointer; }
+.history-row:hover { background: #e6f3f4; }
+.history-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
 /* ===== 6. Shared classes for the JavaScript ===== */
 
 /* .stat - one big number with a small label, for the trip summary (F4).

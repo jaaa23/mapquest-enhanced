@@ -3,8 +3,8 @@
   Owner: Miguel (F1 - form, input checks and history)
 
   Data comes from GET /api/history (see README.md, "API contract").
-  Clicking a trip (or pressing Enter on it) puts it back into the form,
-  using fillForm() from form.js.
+  Clicking a trip (or pressing Enter on it) gets its directions again,
+  using planAgain() from form.js.
 
   Always use textContent (not innerHTML) for trip text, because the
   locations were typed by a user.
@@ -65,11 +65,11 @@ function buildHistoryTable(trips) {
     row.tabIndex = 0;
     row.setAttribute("role", "button");
     row.title = `Plan ${trip.from} → ${trip.to} again`;
-    row.addEventListener("click", () => fillForm(trip));
+    row.addEventListener("click", () => planAgain(trip));
     row.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        fillForm(trip);
+        planAgain(trip);
       }
     });
   });

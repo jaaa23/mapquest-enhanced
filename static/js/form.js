@@ -183,15 +183,15 @@ function setLoading(isLoading) {
 
 /* ---------- Used by history.js ---------- */
 
-// Put a past trip back into the form so the user can run it again.
+// Put a past trip back into the form and get its directions again.
 // History only stores the two locations, so the other options stay as they are.
-function fillForm(trip) {
-  clearMessages();
-  clearFieldErrors();
+function planAgain(trip) {
+  if (submitBtn.disabled) return; // a request is already running
   field("orig").value = trip.from || "";
   field("dest").value = trip.to || "";
-  form.scrollIntoView({ behavior: "smooth", block: "start" });
-  submitBtn.focus();
+  // Recent trips sit below the results, so bring the results back into view.
+  document.querySelector(".results-column").scrollIntoView({ behavior: "smooth", block: "start" });
+  form.requestSubmit();
 }
 
 // Small helper: get a form element by its id.
