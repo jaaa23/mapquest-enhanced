@@ -127,6 +127,20 @@ The JavaScript looks these up, so keep them in `index.html` even when restyling:
 `km-per-liter`, `fuel-price`, `submit-btn`, `error-box`, `results`, `summary`, `warnings`,
 `steps`, `history`.
 
+## Shared CSS classes
+
+Defined in `static/css/style.css` (section 6) for the JavaScript to add or remove:
+
+| Class | Use it on | Example |
+|-------|-----------|---------|
+| `.stats` + `.stat` | Summary numbers (F4). `.stat` holds a `.stat-value` and a `.stat-label`; put several in a `.stats` grid. | `<div class="stat"><span class="stat-value">61.32 km</span><span class="stat-label">Distance</span></div>` |
+| `.badge` | Road warnings (F4). Amber by default; add `.badge-info` (blue) or `.badge-ok` (green). | `<span class="badge">Toll roads</span>` |
+| `.input-error` | An input or select that failed a check (F1). Optional message under it with `.error-text`. | `input.classList.add("input-error")` |
+| `.loading` | While waiting for the server (F1). On the button it shows a spinner (also set `disabled`); on other elements it fades the old content. | `button.classList.add("loading")` |
+
+Show and hide elements with the `hidden` attribute, as the JavaScript does now; the CSS
+makes sure `hidden` always wins.
+
 ## MapQuest status codes handled
 
 | Code | Meaning |

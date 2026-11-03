@@ -2,54 +2,482 @@
   style.css - Look of the page.
   Owner: Justine (F3 - layout and styling)
 
-  This is a plain starting point so the page is readable.
-  TODO (F3, Justine): colors, fonts, a two-column layout on wide screens
-  (form left, results right), a styled steps table, warning "badges",
-  a loading state for the button, and a phone-friendly layout.
+  Sections:
+    1. Colors and fonts (change the theme here)
+    2. Page, header and footer
+    3. Layout: two columns on wide screens, one column on phones
+    4. Cards, form fields and button
+    5. Error box, trip summary, warnings and steps table
+    6. Shared classes for the JavaScript: .stat, .badge, .input-error, .loading
+    7. Phone tweaks
+
+  The classes in section 6 are listed in README.md ("Shared CSS classes").
 */
 
+/* ===== 1. Colors and fonts ===== */
+:root {
+  --navy: #12324f;          /* header, headings */
+  --primary: #0e7c86;       /* button, links, focus ring */
+  --primary-dark: #0a5f67;  /* button hover */
+  --bg: #eef2f6;            /* page background */
+  --card: #ffffff;
+  --border: #d5dde6;
+  --text: #1e2933;
+  --muted: #5f6f7e;         /* hints, labels, table header */
+  --row-alt: #f6f9fb;       /* striped table rows */
+  --danger: #b42318;
+  --danger-bg: #fdecea;
+  --danger-border: #f5c2c0;
+  --warn: #8a5a00;
+  --warn-bg: #fff4d6;
+  --warn-border: #f2d38a;
+  --ok: #146c43;
+  --ok-bg: #e3f4ea;
+  --radius: 10px;
+  --shadow: 0 1px 3px rgba(18, 50, 79, 0.08), 0 4px 12px rgba(18, 50, 79, 0.06);
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* ===== 2. Page, header and footer ===== */
 * { box-sizing: border-box; }
+
+/* Make the hidden attribute win over any display rule below
+   (results.js and form.js show/hide elements with it). */
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
-  font-family: Arial, Helvetica, sans-serif;
-  background: #f4f5f7;
-  color: #222;
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.5;
+  background: var(--bg);
+  color: var(--text);
 }
 
 .site-header {
-  padding: 16px 24px;
-  background: #1f3b57;
+  background: linear-gradient(135deg, var(--navy), #1b4f72);
   color: #fff;
+  padding: 18px 24px;
 }
 
+.header-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  fill: #5fd4dc;
+}
+
+.site-header h1 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+
+.tagline {
+  margin: 2px 0 0;
+  color: #c9dbe8;
+  font-size: 0.95rem;
+}
+
+.site-footer {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 8px 24px 24px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* ===== 3. Layout ===== */
 .container {
-  max-width: 900px;
+  max-width: 1200px;
   margin: 24px auto;
-  padding: 0 16px;
+  padding: 0 24px;
 }
 
+/* Phones first: one column (form, then messages, results, history). */
+.layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.results-column { min-width: 0; }  /* lets the steps table shrink instead of overflowing */
+
+/* Wide screens: form on the left, results on the right. */
+@media (min-width: 900px) {
+  .layout { grid-template-columns: 360px 1fr; gap: 24px; }
+
+  /* Keep the form in view while scrolling through long directions. */
+  .form-card { position: sticky; top: 16px; }
+}
+
+/* ===== 4. Cards, form fields and button ===== */
 .card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px 22px;
+  margin-bottom: 20px;
+}
+
+.layout > .card,
+.results-column > :last-child { margin-bottom: 0; }
+
+.card-title {
+  margin: 0 0 14px;
+  font-size: 1.15rem;
+  color: var(--navy);
+}
+
+.card-title:not(:first-child) { margin-top: 24px; }
+
+.field { margin-bottom: 14px; }
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: end;  /* keeps the inputs level when one label wraps to two lines */
+}
+
+label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  width: 100%;
+  padding: 9px 11px;
+  font: inherit;
+  font-size: 0.95rem;
+  color: var(--text);
   background: #fff;
+  border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 16px 20px;
-  margin-bottom: 16px;
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-label { display: block; margin-top: 10px; }
-input[type="text"], input[type="number"], select { width: 100%; padding: 6px; }
-fieldset { margin-top: 10px; }
-fieldset label { display: inline-block; margin-right: 12px; }
-button { margin-top: 14px; padding: 8px 16px; cursor: pointer; }
+input::placeholder { color: #9aa8b5; }
 
+input:focus,
+select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(14, 124, 134, 0.18);
+}
+
+.avoid-group {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px 10px;
+}
+
+.avoid-group legend {
+  padding: 0 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 16px 0 0;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+label.check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+
+.hint {
+  margin: -6px 0 14px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 11px 16px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--primary);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.btn-primary:hover { background: var(--primary-dark); }
+
+.btn-primary:focus-visible {
+  outline: 3px solid rgba(14, 124, 134, 0.35);
+  outline-offset: 2px;
+}
+
+.btn-primary:disabled {
+  background: #7fb5ba;
+  cursor: not-allowed;
+}
+
+/* ===== 5. Error box, summary, warnings and steps table ===== */
 .error-box {
-  background: #fdecea;
-  color: #8a1c1c;
-  border: 1px solid #f5c2c0;
-  border-radius: 8px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+  border-left: 5px solid var(--danger);
+  border-radius: var(--radius);
   padding: 12px 16px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
+  font-weight: 500;
 }
 
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 6px; border-bottom: 1px solid #ddd; }
+/* Warning icon added by CSS, so results.js can keep using textContent. */
+.error-box::before {
+  content: "!";
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+  text-align: center;
+  border-radius: 50%;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+/* Hint shown before the first search; hidden once #results is visible. */
+.placeholder {
+  color: var(--muted);
+  text-align: center;
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.placeholder p { margin: 6px 0; }
+
+.results-column:has(#results:not([hidden])) .placeholder { display: none; }
+
+#summary p { margin: 4px 0; }
+
+#warnings {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+#warnings:empty { display: none; }
+
+#warnings p { margin: 0; color: var(--warn); }
+
+/* Long direction lists scroll sideways on very small screens instead of breaking the page. */
+.table-wrap { overflow-x: auto; }
+
+.steps-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.steps-table th {
+  text-align: left;
+  padding: 8px 10px;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+  background: var(--row-alt);
+  border-bottom: 2px solid var(--border);
+}
+
+.steps-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.steps-table tbody tr:nth-child(even) { background: var(--row-alt); }
+.steps-table tbody tr:hover { background: #e6f3f4; }
+
+/* Step number column */
+.steps-table .col-n { width: 48px; }
+
+.steps-table td:first-child {
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* Distance column: right-aligned and never wrapped */
+.steps-table .col-dist,
+.steps-table td:last-child {
+  text-align: right;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+/* ===== 6. Shared classes for the JavaScript ===== */
+
+/* .stat - one big number with a small label, for the trip summary (F4).
+   Put several inside a .stats container:
+     <div class="stats">
+       <div class="stat"><span class="stat-value">61.32 km</span><span class="stat-label">Distance</span></div>
+     </div> */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 14px;
+  background: var(--row-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.stat-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--navy);
+  line-height: 1.2;
+}
+
+.stat-label {
+  margin-top: 2px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--muted);
+}
+
+/* .badge - small colored tag, e.g. road warnings (F4).
+   Default is amber (warning). Add .badge-info or .badge-ok for other colors:
+     <span class="badge">Toll roads</span> */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--warn);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge-info { color: #1b4f72; background: #e3eef8; border-color: #b8d2ea; }
+.badge-ok   { color: var(--ok); background: var(--ok-bg); border-color: #b5dfc5; }
+
+/* .input-error - add to an input or select that failed a check (F1).
+   Optional message under it: <p class="error-text">Please enter a destination.</p> */
+input.input-error,
+select.input-error,
+.input-error:focus {
+  border-color: var(--danger);
+  background: #fff8f7;
+  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.15);
+}
+
+.error-text {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--danger);
+}
+
+/* .loading - add while waiting for the server (F1).
+   On the button it shows a spinner; also disable the button so it can't be clicked twice.
+   On any other element (e.g. #results or #history) it fades the old content. */
+.loading {
+  cursor: progress;
+  pointer-events: none;
+}
+
+.btn-primary.loading,
+button.loading {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #7fb5ba;
+}
+
+button.loading::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+:not(button).loading { opacity: 0.55; transition: opacity 0.2s; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  button.loading::before { animation-duration: 2s; }
+}
+
+/* ===== 7. Phone tweaks ===== */
+@media (max-width: 600px) {
+  .site-header { padding: 14px 16px; }
+  .site-header h1 { font-size: 1.3rem; }
+  .logo { width: 32px; height: 32px; }
+
+  .container { margin: 16px auto; padding: 0 12px; }
+  .layout { gap: 16px; }
+  .card { padding: 16px; }
+
+  /* Bigger touch targets; 16px text stops iPhones from zooming into inputs. */
+  input[type="text"],
+  input[type="number"],
+  select { padding: 11px 12px; font-size: 16px; }
+  .btn-primary { padding: 13px 16px; }
+
+  .steps-table { font-size: 0.9rem; }
+  .steps-table th,
+  .steps-table td { padding: 8px 6px; }
+}
+
+/* Two fuel / option fields side by side get too narrow on the smallest phones. */
+@media (max-width: 360px) {
+  .field-row { grid-template-columns: 1fr; gap: 0; }
+}

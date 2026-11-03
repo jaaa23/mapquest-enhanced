@@ -3,86 +3,129 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#12324f">
   <title>MapQuest Directions</title>
   <!--
     Page layout. Owner: Justine (F3 - layout and styling)
     IMPORTANT: the id="..." names below are used by the JavaScript files.
     You can move, wrap and style elements freely, but keep every id.
     The full list is in README.md ("Page element IDs").
+    Shared CSS classes for the JavaScript (.stat, .badge, .input-error, .loading)
+    are listed in README.md ("Shared CSS classes").
   -->
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
   <header class="site-header">
-    <h1>MapQuest Directions</h1>
-    <p>Turn-by-turn directions, trip cost and arrival time.</p>
+    <div class="header-inner">
+      <!-- Map pin icon (decorative) -->
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>
+      </svg>
+      <div>
+        <h1>MapQuest Directions</h1>
+        <p class="tagline">Turn-by-turn directions, trip cost and arrival time.</p>
+      </div>
+    </div>
   </header>
 
-  <main class="container">
-    <!-- ===== Trip form (Miguel wires it up in form.js) ===== -->
-    <form id="route-form" class="card" novalidate>
-      <h2>Plan a trip</h2>
+  <!-- Two columns on wide screens (form left, results right), one column on phones -->
+  <main class="container layout">
+    <!-- ===== Left column: trip form (Miguel wires it up in form.js) ===== -->
+    <form id="route-form" class="card form-card" novalidate>
+      <h2 class="card-title">Plan a trip</h2>
 
-      <label for="orig">Starting location</label>
-      <input id="orig" name="orig" type="text" placeholder="e.g. Washington, D.C.">
+      <div class="field">
+        <label for="orig">Starting location</label>
+        <input id="orig" name="orig" type="text" placeholder="e.g. Washington, D.C." autocomplete="off">
+      </div>
 
-      <label for="dest">Destination</label>
-      <input id="dest" name="dest" type="text" placeholder="e.g. Baltimore, Md">
+      <div class="field">
+        <label for="dest">Destination</label>
+        <input id="dest" name="dest" type="text" placeholder="e.g. Baltimore, Md" autocomplete="off">
+      </div>
 
       <!-- Options (F2). Values must match what app.py expects. -->
-      <label for="unit">Units</label>
-      <select id="unit" name="unit">
-        <option value="k">Kilometers</option>
-        <option value="m">Miles</option>
-      </select>
+      <div class="field-row">
+        <div class="field">
+          <label for="unit">Units</label>
+          <select id="unit" name="unit">
+            <option value="k">Kilometers</option>
+            <option value="m">Miles</option>
+          </select>
+        </div>
 
-      <label for="route-type">Route type</label>
-      <select id="route-type" name="routeType">
-        <option value="fastest">Fastest</option>
-        <option value="shortest">Shortest</option>
-        <option value="pedestrian">Walking</option>
-        <option value="bicycle">Bicycle</option>
-      </select>
+        <div class="field">
+          <label for="route-type">Route type</label>
+          <select id="route-type" name="routeType">
+            <option value="fastest">Fastest</option>
+            <option value="shortest">Shortest</option>
+            <option value="pedestrian">Walking</option>
+            <option value="bicycle">Bicycle</option>
+          </select>
+        </div>
+      </div>
 
-      <fieldset>
+      <fieldset class="field avoid-group">
         <legend>Avoid</legend>
-        <label><input id="avoid-tolls" type="checkbox" value="Toll Road"> Toll roads</label>
-        <label><input id="avoid-highways" type="checkbox" value="Limited Access"> Highways</label>
+        <label class="check"><input id="avoid-tolls" type="checkbox" value="Toll Road"> Toll roads</label>
+        <label class="check"><input id="avoid-highways" type="checkbox" value="Limited Access"> Highways</label>
       </fieldset>
 
-      <label for="km-per-liter">Car fuel efficiency (km per liter, optional)</label>
-      <input id="km-per-liter" name="kmPerLiter" type="number" min="0" step="0.1" placeholder="e.g. 12">
+      <div class="field-row">
+        <div class="field">
+          <label for="km-per-liter">Fuel efficiency <span class="optional">(km/L, optional)</span></label>
+          <input id="km-per-liter" name="kmPerLiter" type="number" min="0" step="0.1" placeholder="e.g. 12">
+        </div>
 
-      <label for="fuel-price">Fuel price (₱ per liter, optional)</label>
-      <input id="fuel-price" name="fuelPrice" type="number" min="0" step="0.01" placeholder="e.g. 65.00">
+        <div class="field">
+          <label for="fuel-price">Fuel price <span class="optional">(₱/L, optional)</span></label>
+          <input id="fuel-price" name="fuelPrice" type="number" min="0" step="0.01" placeholder="e.g. 65.00">
+        </div>
+      </div>
+      <p class="hint">Fill in the fuel fields to estimate fuel use and cost in pesos.</p>
 
-      <button id="submit-btn" type="submit">Get directions</button>
+      <button id="submit-btn" class="btn-primary" type="submit">Get directions</button>
     </form>
 
-    <!-- ===== Error box (hidden until there is an error) ===== -->
-    <div id="error-box" class="error-box" hidden></div>
+    <!-- ===== Right column: messages, results and history ===== -->
+    <div class="results-column">
+      <!-- Error box (hidden until there is an error) -->
+      <div id="error-box" class="error-box" role="alert" hidden></div>
 
-    <!-- ===== Results (Angelo fills these in results.js) ===== -->
-    <section id="results" class="card" hidden>
-      <h2>Trip summary</h2>
-      <div id="summary"></div>
-      <div id="warnings"></div>
+      <!-- Shown only until the first results appear (see .placeholder in style.css) -->
+      <div class="card placeholder">
+        <p>Enter a starting location and a destination, then press <strong>Get directions</strong>.</p>
+      </div>
 
-      <h2>Turn-by-turn directions</h2>
-      <table id="steps-table">
-        <thead>
-          <tr><th>#</th><th>Instruction</th><th>Distance</th></tr>
-        </thead>
-        <tbody id="steps"></tbody>
-      </table>
-    </section>
+      <!-- Results (Angelo fills these in results.js) -->
+      <section id="results" class="card" hidden>
+        <h2 class="card-title">Trip summary</h2>
+        <div id="summary"></div>
+        <div id="warnings"></div>
 
-    <!-- ===== Trip history (Miguel fills this in history.js) ===== -->
-    <section class="card">
-      <h2>Recent trips</h2>
-      <div id="history"></div>
-    </section>
+        <h2 class="card-title">Turn-by-turn directions</h2>
+        <div class="table-wrap">
+          <table id="steps-table" class="steps-table">
+            <thead>
+              <tr><th class="col-n">#</th><th>Instruction</th><th class="col-dist">Distance</th></tr>
+            </thead>
+            <tbody id="steps"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Trip history (Miguel fills this in history.js) -->
+      <section class="card">
+        <h2 class="card-title">Recent trips</h2>
+        <div id="history"></div>
+      </section>
+    </div>
   </main>
+
+  <footer class="site-footer">
+    Directions data from the MapQuest Directions API. Fuel cost and arrival time are estimates.
+  </footer>
 
   <!-- Order matters: form.js uses functions from results.js and history.js -->
   <script src="{{ url_for('static', filename='js/results.js') }}"></script>
