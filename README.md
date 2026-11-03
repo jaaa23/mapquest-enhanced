@@ -105,6 +105,7 @@ The JavaScript looks these up, so keep them in `index.html` even when restyling:
 | Code | Meaning |
 |------|---------|
 | 0 | Success |
+| 401 | Invalid API key (an HTTP status with a plain-text reply) |
 | 402 | Invalid location (or no route between them) |
 | 611 | Missing one or both locations |
 | other | See <https://developer.mapquest.com/documentation/directions-api/status-codes> |
