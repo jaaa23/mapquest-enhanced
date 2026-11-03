@@ -32,7 +32,11 @@ def show_summary(orig, dest, route):
     print("Directions from " + orig + " to " + dest)
     print("Trip Duration:   " + route["formattedTime"])
     print("Kilometers:      " + "{:.2f}".format(route["distance"] * 1.61))
-    print("Fuel Used (Ltr): " + "{:.2f}".format(route["fuelUsed"] * 3.78))
+    fuel = route.get("fuelUsed")
+    if fuel is not None:
+        print("Fuel Used (Ltr): " + "{:.2f}".format(fuel * 3.78))
+    else:
+        print("Fuel Used (Ltr): not provided by MapQuest")
     print(LINE)
 
 
