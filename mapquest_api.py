@@ -1,10 +1,11 @@
 """
 mapquest_api.py - Everything that talks to the MapQuest Directions API.
 
-Owner: Member 2 (Feature F2 - API options)
+Owner: Jarrel (Feature F2 - API options and backend)
 
 This file builds the request URL, sends it, and returns the JSON reply.
-It does NOT print anything; printing is done in display.py.
+It does NOT print or show anything; app.py turns the reply into JSON
+for the web page.
 """
 
 import urllib.parse
@@ -26,7 +27,7 @@ def build_url(orig, dest):
     """
     params = {"key": API_KEY, "from": orig, "to": dest}
 
-    # TODO (F2, Member 2): add user options to params, for example
+    # TODO (F2, Jarrel): add user options to params, for example
     #   params["unit"] = "k"            -> distances in kilometers
     #   params["routeType"] = "fastest" -> fastest / shortest / pedestrian / bicycle
     #   params["avoids"] = ["Toll Road", "Limited Access"]
