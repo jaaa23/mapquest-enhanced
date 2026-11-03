@@ -12,7 +12,7 @@ enhancements.
 
 | # | Feature | Owner | Main files | Status |
 |---|---------|-------|------------|--------|
-| F1 | Trip form: input checks, loading state, avoid options, trip history panel | Miguel | `static/js/form.js`, `static/js/history.js` | In progress |
+| F1 | Trip form: input checks, loading state, avoid options, trip history panel | Miguel | `static/js/form.js`, `static/js/history.js` | In review |
 | F2 | API options (km/miles, route type, avoid tolls/highways) and the Flask backend | Jarrel | `mapquest_api.py`, `app.py` | Done (PR #2) |
 | F3 | Page layout and styling | Justine | `templates/index.html`, `static/css/style.css` | In progress |
 | F4 | Trip insights (warnings, arrival time, fuel cost, history file) and results display | Angelo | `insights.py`, `static/js/results.js` | In progress |
@@ -28,8 +28,19 @@ enhancements.
     chosen unit, labelled `km` or `mi`. Fuel estimates still receive the distance in km.
   - An invalid API key now shows a clear error message instead of blaming the internet connection.
 
-**Still to come:** F1, F3 and F4, then the test plan. The Avoid checkboxes have no effect
-until F1 sends them, because `form.js` still sends an empty `avoids` list. The server side is ready.
+- **F1, trip form and history:**
+  - The ticked Avoid checkboxes are now sent as `avoids`, so toll roads and highways can be avoided.
+  - The form is checked before anything is sent: empty locations, the same start and destination,
+    and fuel numbers that are not positive. The bad field gets the `input-error` class and the cursor.
+  - While waiting, the button is disabled and reads "Getting directions...", and it gets the
+    `loading` class. It always comes back, even after an error.
+  - A server that can't be reached, or that crashes without a JSON reply, shows a clear message.
+  - Recent trips are shown as a table. Clicking a trip (or pressing Enter on it) puts its start
+    and destination back into the form. History only stores the two locations, so the other
+    options stay as they are.
+
+**Still to come:** F3 and F4, then the test plan. F3 should style the `input-error` and `loading`
+classes and the `history-table` / `history-row` elements that F1 uses.
 
 ## Setup
 
