@@ -1,0 +1,65 @@
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import app
+import insights
+
+
+class DirectionsEndpointTests(unittest.TestCase):
+    def setUp(self):
+        app.app.config.update(TESTING=True)
+        self.client = app.app.test_client()
+        self.history_directory = tempfile.TemporaryDirectory()
+        self.history_path = os.path.join(self.history_directory.name, "trip_history.csv")
+        self.history_patch = patch.object(insights, "HISTORY_FILE", self.history_path)
+        self.history_patch.start()
+        self.addCleanup(self.history_patch.stop)
+        self.addCleanup(self.history_directory.cleanup)
+
+    def test_directions_reply_includes_converted_fuel_insights_and_saves_trip(self):
+        route = {
+            "distance": 10,
+            "formattedTime": "00:30:00",
+            "realTime": 1800,
+            "hasTollRoad": True,
+            "legs": [{"maneuvers": [{"narrative": "Continue ahead", "distance": 2}]}],
+        }
+        with patch.object(app, "get_route", return_value=(0, {"route": route}, "")):
+            response = self.client.post("/api/directions", json={
+                "orig": "Manila",
+                "dest": "Pasig",
+                "unit": "m",
+                "kmPerLiter": "10",
+                "fuelPrice": "65",
+            })
+
+        self.assertEqual(response.status_code, 200)
+        reply = response.get_json()
+        self.assertEqual(reply["summary"]["distance"], 10)
+        self.assertEqual(reply["summary"]["unit"], "mi")
+        self.assertEqual(reply["summary"]["fuelLiters"], 1.61)
+        self.assertEqual(reply["summary"]["fuelCost"], 104.65)
+        self.assertIsNotNone(reply["summary"]["arrival"])
+        self.assertEqual(reply["warnings"], ["Toll roads"])
+        self.assertEqual(reply["steps"][0]["narrative"], "Continue ahead")
+
+        history = self.client.get("/api/history").get_json()["trips"]
+        self.assertEqual(len(history), 1)
+        self.assertEqual(history[0]["from"], "Manila")
+
+    def test_invalid_location_returns_error_without_saving_history(self):
+        with patch.object(app, "get_route", return_value=(402, {}, "")):
+            response = self.client.post("/api/directions", json={
+                "orig": "Unknown",
+                "dest": "Pasig",
+            })
+
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(response.get_json()["ok"])
+        self.assertEqual(self.client.get("/api/history").get_json()["trips"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

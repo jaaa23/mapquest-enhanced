@@ -15,7 +15,7 @@ enhancements.
 | F1 | Trip form: input checks, loading state, avoid options, trip history panel | Miguel | `static/js/form.js`, `static/js/history.js` | In review |
 | F2 | API options (km/miles, route type, avoid tolls/highways) and the Flask backend | Jarrel | `mapquest_api.py`, `app.py` | Done (PR #2) |
 | F3 | Page layout and styling | Justine | `templates/index.html`, `static/css/style.css` | In progress |
-| F4 | Trip insights (warnings, arrival time, fuel cost, history file) and results display | Angelo | `insights.py`, `static/js/results.js` | In progress |
+| F4 | Trip insights (warnings, arrival time, fuel cost, history file) and results display | Angelo | `insights.py`, `static/js/results.js` | Implemented; pending review |
 
 ## Progress so far
 
@@ -39,8 +39,17 @@ enhancements.
     and destination back into the form. History only stores the two locations, so the other
     options stay as they are.
 
-**Still to come:** F3 and F4, then the test plan. F3 should style the `input-error` and `loading`
-classes and the `history-table` / `history-row` elements that F1 uses.
+- **F4, trip insights and results:**
+  - Route flags are shown as road-warning badges, and the results use a responsive summary card
+    for distance, duration and estimated arrival.
+  - Fuel use is estimated from kilometers and the entered km/L efficiency; cost is estimated
+    from fuel use and the entered price per liter. Fuel values are omitted when inputs are blank.
+  - Successful trips are saved in the local, Git-ignored `trip_history.csv` file and returned
+    newest first by `/api/history`.
+  - Automated tests cover route warnings, arrival and fuel calculations, history persistence,
+    mile-to-kilometer fuel conversion, and the directions/history endpoints.
+
+**Next:** review and merge F4, then run the team's final QA and live demonstration.
 
 ## Setup
 
@@ -68,6 +77,22 @@ python3 app.py     # Mac/Linux
 Open <http://localhost:5000>. Press **Ctrl+C** in the terminal to stop.
 While `app.py` runs in debug mode, saving a Python file restarts it automatically;
 for HTML/CSS/JS changes just refresh the browser (Ctrl+F5 if the old version sticks).
+
+## Tests
+
+Run the automated API and insight tests from the repository root:
+
+```bash
+py -m unittest discover -s tests       # Windows
+python3 -m unittest discover -s tests  # Mac/Linux
+node --check static/js/results.js
+```
+
+The checks cover valid and invalid fuel inputs, both MapQuest duration fields, road-warning
+flags, newest-first history and CSV headers, route option unit conversion, successful history
+saving, and invalid-route errors. For the live demo, also test one route with fuel inputs filled
+in, one route with fuel inputs blank, a route with road warnings if available, an invalid place,
+and selecting a recent trip to run it again.
 
 ## Entering locations
 

@@ -10,25 +10,34 @@
 function showResults(data) {
   const s = data.summary;
   const summary = document.getElementById("summary");
-  summary.innerHTML = ""; // clear old results (no user text here)
-
-  // TODO (F4, Angelo): show this as a nicer summary card
-  // (big distance and duration, arrival time, fuel liters and cost in ₱).
+  summary.replaceChildren();
   addLine(summary, `From ${s.from} to ${s.to}`);
-  addLine(summary, `Duration: ${s.duration}`);
-  addLine(summary, `Distance: ${s.distance} ${s.unit}`);
-  if (s.fuelLiters !== null) addLine(summary, `Fuel used: about ${s.fuelLiters} L`);
-  if (s.fuelCost !== null) addLine(summary, `Fuel cost: ₱${s.fuelCost}`);
-  if (s.arrival !== null) addLine(summary, `Arrive by: ${s.arrival}`);
 
-  // TODO (F4, Angelo): show each warning as a small colored badge.
+  const stats = document.createElement("div");
+  stats.className = "stats";
+  addStat(stats, "Distance", `${s.distance} ${s.unit}`);
+  addStat(stats, "Duration", s.duration);
+  if (s.arrival !== null) addStat(stats, "Estimated arrival", s.arrival);
+  if (s.fuelLiters !== null) {
+    addStat(stats, "Estimated fuel", `${Number(s.fuelLiters).toFixed(2)} L`);
+  }
+  if (s.fuelCost !== null) {
+    addStat(stats, "Estimated fuel cost", `₱${Number(s.fuelCost).toFixed(2)}`);
+  }
+  summary.appendChild(stats);
+
   const warnings = document.getElementById("warnings");
-  warnings.innerHTML = "";
-  data.warnings.forEach((w) => addLine(warnings, `⚠ ${w}`));
+  warnings.replaceChildren();
+  const roadWarnings = Array.isArray(data.warnings) ? data.warnings : [];
+  if (roadWarnings.length === 0) {
+    addBadge(warnings, "No road warnings reported", "badge-ok");
+  } else {
+    roadWarnings.forEach((warning) => addBadge(warnings, warning, "badge"));
+  }
 
   const steps = document.getElementById("steps");
-  steps.innerHTML = "";
-  data.steps.forEach((step) => {
+  steps.replaceChildren();
+  (Array.isArray(data.steps) ? data.steps : []).forEach((step) => {
     const row = steps.insertRow();
     row.insertCell().textContent = step.n;
     row.insertCell().textContent = step.narrative;
@@ -49,9 +58,31 @@ function clearMessages() {
   document.getElementById("error-box").hidden = true;
 }
 
-// Small helper: add one line of text inside a container.
 function addLine(container, text) {
   const p = document.createElement("p");
   p.textContent = text;
   container.appendChild(p);
+}
+
+function addStat(container, label, value) {
+  const stat = document.createElement("div");
+  stat.className = "stat";
+
+  const statValue = document.createElement("span");
+  statValue.className = "stat-value";
+  statValue.textContent = value;
+
+  const statLabel = document.createElement("span");
+  statLabel.className = "stat-label";
+  statLabel.textContent = label;
+
+  stat.append(statValue, statLabel);
+  container.appendChild(stat);
+}
+
+function addBadge(container, text, className) {
+  const badge = document.createElement("span");
+  badge.className = className;
+  badge.textContent = text;
+  container.appendChild(badge);
 }
