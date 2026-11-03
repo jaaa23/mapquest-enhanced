@@ -20,6 +20,3 @@ MAIN_API = "https://www.mapquestapi.com/directions/v2/route?"
 
 # Your personal MapQuest Consumer Key.
 API_KEY = os.getenv("MAPQUEST_KEY", "")
-
-# Conversion factor used by the lab (US gallons to liters).
-GALLON_TO_LITER = 3.785
