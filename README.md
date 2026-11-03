@@ -13,9 +13,23 @@ enhancements.
 | # | Feature | Owner | Main files | Status |
 |---|---------|-------|------------|--------|
 | F1 | Trip form: input checks, loading state, avoid options, trip history panel | Miguel | `static/js/form.js`, `static/js/history.js` | In progress |
-| F2 | API options (km/miles, route type, avoid tolls/highways) and the Flask backend | Jarrel | `mapquest_api.py`, `app.py` | In progress |
+| F2 | API options (km/miles, route type, avoid tolls/highways) and the Flask backend | Jarrel | `mapquest_api.py`, `app.py` | Done (PR #2) |
 | F3 | Page layout and styling | Justine | `templates/index.html`, `static/css/style.css` | In progress |
 | F4 | Trip insights (warnings, arrival time, fuel cost, history file) and results display | Angelo | `insights.py`, `static/js/results.js` | In progress |
+
+## Progress so far
+
+- **Repository:** the Lab 4.9.2 code was moved into this repository and split into modules.
+- **Web app (PR #1):** the terminal app was replaced with the Flask web app.
+- **F2, API options and backend (PR #2):**
+  - Requests now send MapQuest's `unit`, `routeType` and `avoids` parameters.
+  - `app.py` only accepts allowed option values, and bad input no longer crashes the server.
+  - The manual miles-to-km conversion is gone: MapQuest returns distances in the
+    chosen unit, labelled `km` or `mi`. Fuel estimates still receive the distance in km.
+  - An invalid API key now shows a clear error message instead of blaming the internet connection.
+
+**Still to come:** F1, F3 and F4, then the test plan. The Avoid checkboxes have no effect
+until F1 sends them, because `form.js` still sends an empty `avoids` list. The server side is ready.
 
 ## Setup
 
@@ -44,6 +58,17 @@ Open <http://localhost:5000>. Press **Ctrl+C** in the terminal to stop.
 While `app.py` runs in debug mode, saving a Python file restarts it automatically;
 for HTML/CSS/JS changes just refresh the browser (Ctrl+F5 if the old version sticks).
 
+## Entering locations
+
+Use the full name and the city. MapQuest may place a short name somewhere else, sometimes
+without any error, so check that the route starts and ends where you expect.
+
+| You type | MapQuest finds | Result |
+|----------|----------------|--------|
+| `University of Santo Tomas, Manila` | The university, in Manila | Correct |
+| `UST, Manila` | UST Dr, Caloocan | Wrong place, no error |
+| `UST` | Vustsye, Belarus | Error 402 for a trip within the Philippines |
+
 ## Project structure
 
 | File | What it does |
@@ -70,6 +95,8 @@ Keep these formats the same, or agree on a change with the whole team first.
 ```
 `unit`: `k` or `m`. `routeType`: `fastest`, `shortest`, `pedestrian`, `bicycle`.
 `avoids`: any of `Toll Road`, `Limited Access`.
+The server replaces a missing or unknown `unit` with `k` and `routeType` with `fastest`,
+and drops any other `avoids` values.
 
 Success reply:
 ```json
