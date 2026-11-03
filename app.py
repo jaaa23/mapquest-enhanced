@@ -29,10 +29,16 @@ from mapquest_api import get_route
 
 MILES_TO_KM = 1.609
 
+# The only option values we send to MapQuest.
+ALLOWED_UNITS = ("k", "m")
+ALLOWED_TYPES = ("fastest", "shortest", "pedestrian", "bicycle")
+ALLOWED_AVOIDS = ("Toll Road", "Limited Access")
+
 app = Flask(__name__)
 
 # Friendly messages for MapQuest status codes.
 STATUS_MESSAGES = {
+    401: "MapQuest rejected the API key. Check MAPQUEST_KEY in your .env file.",
     402: "We couldn't find a route. Check the spelling of both locations.",
     611: "Please enter both a starting location and a destination.",
 }
@@ -51,21 +57,19 @@ def directions():
     Expects JSON: {"orig", "dest", "unit", "routeType", "avoids", "kmPerLiter", "fuelPrice"}
     Returns JSON: see README.md, "API contract".
     """
-    data = request.get_json(silent=True) or {}
-    orig = str(data.get("orig", "")).strip()
-    dest = str(data.get("dest", "")).strip()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
+    orig = str(data.get("orig") or "").strip()
+    dest = str(data.get("dest") or "").strip()
 
     # Server-side check: never trust the browser alone.
     if not orig or not dest:
         return error_reply(611, STATUS_MESSAGES[611], 400)
 
-    # TODO (F2, Jarrel): read the user's options and pass them on:
-    #   unit = data.get("unit", "k")               -> "k" or "m" (validate it!)
-    #   route_type = data.get("routeType", "fastest")
-    #   avoids = data.get("avoids") or []          -> e.g. ["Toll Road", "Limited Access"]
-    #   status, json_data, url = get_route(orig, dest, unit, route_type, avoids)
+    unit, route_type, avoids = read_options(data)
     try:
-        status, json_data, _url = get_route(orig, dest)
+        status, json_data, _url = get_route(orig, dest, unit, route_type, avoids)
     except requests.exceptions.RequestException:
         return error_reply(None, "Could not reach MapQuest. Check your internet connection.", 502)
 
@@ -75,7 +79,7 @@ def directions():
 
     route = json_data["route"]
     insights.save_trip(orig, dest, route)
-    return jsonify(build_reply(orig, dest, route, data))
+    return jsonify(build_reply(orig, dest, route, data, unit))
 
 
 @app.get("/api/history")
@@ -84,14 +88,24 @@ def history():
     return jsonify({"trips": insights.load_history()})
 
 
-def build_reply(orig, dest, route, data):
-    """Turn MapQuest's big JSON into the small JSON our page needs."""
-    # TODO (F2, Jarrel): once unit=k / unit=m is sent to MapQuest, the distances
-    # already come back in that unit. Remove the * 1.61 and set unit_label
-    # to "km" or "mi" from the user's choice.
-    factor, unit_label = MILES_TO_KM, "km"
+def read_options(data):
+    """Return (unit, route_type, avoids) from the form, keeping only allowed values.
 
-    distance = round(route["distance"] * factor, 2)
+    A missing or unknown unit or route type falls back to the default.
+    """
+    unit = data.get("unit") if data.get("unit") in ALLOWED_UNITS else "k"
+    route_type = data.get("routeType") if data.get("routeType") in ALLOWED_TYPES else "fastest"
+    avoids = data.get("avoids")
+    avoids = [a for a in avoids if a in ALLOWED_AVOIDS] if isinstance(avoids, list) else []
+    return unit, route_type, avoids
+
+
+def build_reply(orig, dest, route, data, unit):
+    """Turn MapQuest's big JSON into the small JSON our page needs."""
+    # MapQuest already returns distances in the unit we asked for.
+    unit_label = "km" if unit == "k" else "mi"
+
+    distance = round(route["distance"], 2)
     # MapQuest no longer returns fuelUsed, so fuel is estimated from the
     # distance in km and the car's fuel efficiency the user typed in.
     distance_km = distance if unit_label == "km" else distance * MILES_TO_KM
@@ -115,7 +129,7 @@ def build_reply(orig, dest, route, data):
             {
                 "n": i,
                 "narrative": m["narrative"],
-                "distance": round(m["distance"] * factor, 2),
+                "distance": round(m["distance"], 2),
             }
             for i, m in enumerate(route["legs"][0]["maneuvers"], start=1)
         ],
