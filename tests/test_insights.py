@@ -73,6 +73,21 @@ class InsightsTests(unittest.TestCase):
                 self.assertEqual(rows[0], list(insights.HISTORY_FIELDS))
                 self.assertEqual(len(rows), 4)
 
+    def test_clear_history_removes_trips_and_allows_new_ones(self):
+        with tempfile.TemporaryDirectory() as directory:
+            history_path = os.path.join(directory, "history.csv")
+            route = {"distance": 12.345, "formattedTime": "00:20:00"}
+            with patch.object(insights, "HISTORY_FILE", history_path):
+                insights.clear_history()  # no file yet: nothing to do
+
+                insights.save_trip("Manila", "Pasig", route)
+                insights.clear_history()
+                self.assertFalse(os.path.exists(history_path))
+                self.assertEqual(insights.load_history(), [])
+
+                insights.save_trip("Makati", "Pasig", route)
+                self.assertEqual([trip["from"] for trip in insights.load_history()], ["Makati"])
+
 
 if __name__ == "__main__":
     unittest.main()

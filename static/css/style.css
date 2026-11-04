@@ -351,6 +351,45 @@ label.check input {
 .history-row:hover { background: #e6f3f4; }
 .history-row:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 
+/* Recent trips: heading with the Clear button beside it. */
+.card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.card-heading .card-title { margin: 0; }
+
+.btn-clear {
+  padding: 5px 12px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--danger);
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.btn-clear:hover {
+  background: var(--danger-bg);
+  border-color: var(--danger-border);
+}
+
+.btn-clear:focus-visible {
+  outline: 3px solid rgba(180, 35, 24, 0.3);
+  outline-offset: 2px;
+}
+
+.btn-clear:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* ===== 6. Shared classes for the JavaScript ===== */
 
 /* .stat - one big number with a small label, for the trip summary (F4).

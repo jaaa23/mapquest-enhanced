@@ -103,6 +103,12 @@ def load_history(limit=5):
     return recent_trips
 
 
+def clear_history():
+    """Delete all saved trips. Raises OSError if the file can't be deleted."""
+    if os.path.isfile(HISTORY_FILE):
+        os.remove(HISTORY_FILE)
+
+
 def _positive_number(value):
     number = _positive_or_zero_number(value)
     return number if number is not None and number > 0 else None

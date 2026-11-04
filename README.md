@@ -38,6 +38,7 @@ enhancements.
   - Recent trips are shown as a table. Clicking a trip (or pressing Enter on it) puts its start
     and destination back into the form and gets the directions again. History only stores the
     two locations, so the other options stay as they are.
+  - A Clear button beside the Recent trips heading deletes all saved trips, after asking first.
 
 - **F4, trip insights and results:**
   - Route flags are shown as road-warning badges, and the results use a responsive summary card
@@ -117,7 +118,7 @@ without any error, so check that the route starts and ends where you expect.
 | `static/css/style.css` | The page styling. |
 | `static/js/form.js` | Reads and checks the form, calls `/api/directions`. |
 | `static/js/results.js` | Draws the summary, warnings and steps; shows errors. |
-| `static/js/history.js` | Loads and shows recent trips from `/api/history`. |
+| `static/js/history.js` | Loads, shows and clears recent trips through `/api/history`. |
 | `original/` | The unchanged lab code, for comparison. |
 
 ## API contract (between the page and app.py)
@@ -156,12 +157,21 @@ Error reply (HTTP 400 or 502):
             "distance": 61.32, "duration": "00:49:29"}]}
 ```
 
+**`DELETE /api/history`** – deletes all saved trips. Success reply:
+```json
+{"ok": true}
+```
+Error reply (HTTP 500), for example when `trip_history.csv` is open in another program:
+```json
+{"ok": false, "status": null, "message": "Could not clear the trips. ..."}
+```
+
 ## Page element IDs
 
 The JavaScript looks these up, so keep them in `index.html` even when restyling:
 `route-form`, `orig`, `dest`, `unit`, `route-type`, `avoid-tolls`, `avoid-highways`,
 `km-per-liter`, `fuel-price`, `submit-btn`, `error-box`, `results`, `summary`, `warnings`,
-`steps`, `history`.
+`steps`, `history`, `clear-history-btn`.
 
 ## Shared CSS classes
 

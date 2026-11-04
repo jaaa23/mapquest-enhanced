@@ -60,6 +60,23 @@ class DirectionsEndpointTests(unittest.TestCase):
         self.assertFalse(response.get_json()["ok"])
         self.assertEqual(self.client.get("/api/history").get_json()["trips"], [])
 
+    def test_delete_history_clears_saved_trips(self):
+        insights.save_trip("Manila", "Pasig", {"distance": 10, "formattedTime": "00:30:00"})
+
+        response = self.client.delete("/api/history")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json(), {"ok": True})
+        self.assertEqual(self.client.get("/api/history").get_json()["trips"], [])
+
+    def test_delete_history_reports_a_file_that_cannot_be_deleted(self):
+        with patch.object(insights, "clear_history", side_effect=PermissionError):
+            response = self.client.delete("/api/history")
+
+        self.assertEqual(response.status_code, 500)
+        self.assertFalse(response.get_json()["ok"])
+        self.assertIn("trip_history.csv", response.get_json()["message"])
+
 
 if __name__ == "__main__":
     unittest.main()
