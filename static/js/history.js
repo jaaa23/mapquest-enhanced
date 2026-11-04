@@ -3,12 +3,15 @@
   Owner: Miguel (F1 - form, input checks and history)
 
   Data comes from GET /api/history (see README.md, "API contract").
-  Clicking a trip (or pressing Enter on it) puts it back into the form,
-  using fillForm() from form.js.
+  Clicking a trip (or pressing Enter on it) gets its directions again,
+  using planAgain() from form.js.
+  The Clear button deletes every saved trip through DELETE /api/history.
 
   Always use textContent (not innerHTML) for trip text, because the
   locations were typed by a user.
 */
+
+const clearBtn = document.getElementById("clear-history-btn");
 
 const HISTORY_COLUMNS = [
   { title: "Date", key: "date" },
@@ -26,14 +29,50 @@ async function loadHistory() {
     const trips = Array.isArray(data.trips) ? data.trips : [];
 
     box.innerHTML = "";
+    clearBtn.hidden = trips.length === 0;
     if (trips.length === 0) {
       box.textContent = "No trips yet.";
       return;
     }
     box.appendChild(buildHistoryTable(trips));
   } catch (err) {
+    clearBtn.hidden = true;
     box.textContent = "Could not load trip history.";
   }
+}
+
+// Ask first, because cleared trips can't be brought back.
+async function clearHistory() {
+  if (!confirm("Clear all recent trips? This can't be undone.")) return;
+
+  clearBtn.disabled = true;
+  let message = "Could not clear the trips. Is app.py still running?";
+  try {
+    const response = await fetch("/api/history", { method: "DELETE" });
+    const data = await response.json();
+    if (data.ok) {
+      await loadHistory();
+      return;
+    }
+    message = data.message || message;
+  } catch (err) {
+    // Keep the "still running" message above.
+  } finally {
+    clearBtn.disabled = false;
+  }
+  showHistoryError(message);
+}
+
+// Show a message under the trips table, keeping the table and any results on screen.
+function showHistoryError(message) {
+  const box = document.getElementById("history");
+  let note = box.querySelector(".error-text");
+  if (!note) {
+    note = document.createElement("p");
+    note.className = "error-text";
+    box.appendChild(note);
+  }
+  note.textContent = message;
 }
 
 // Build a small table with one row per trip (newest first, as the server sends them).
@@ -65,17 +104,19 @@ function buildHistoryTable(trips) {
     row.tabIndex = 0;
     row.setAttribute("role", "button");
     row.title = `Plan ${trip.from} → ${trip.to} again`;
-    row.addEventListener("click", () => fillForm(trip));
+    row.addEventListener("click", () => planAgain(trip));
     row.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") {
         event.preventDefault();
-        fillForm(trip);
+        planAgain(trip);
       }
     });
   });
 
   return table;
 }
+
+clearBtn.addEventListener("click", clearHistory);
 
 // Load the history once when the page opens.
 loadHistory();

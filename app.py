@@ -88,6 +88,17 @@ def history():
     return jsonify({"trips": insights.load_history()})
 
 
+@app.delete("/api/history")
+def clear_history():
+    """Delete all saved trips."""
+    try:
+        insights.clear_history()
+    except OSError:
+        message = "Could not clear the trips. Close trip_history.csv if it is open in another program."
+        return error_reply(None, message, 500)
+    return jsonify({"ok": True})
+
+
 def read_options(data):
     """Return (unit, route_type, avoids) from the form, keeping only allowed values.
 
