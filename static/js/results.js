@@ -30,7 +30,7 @@ function showResults(data) {
   warnings.replaceChildren();
   const roadWarnings = Array.isArray(data.warnings) ? data.warnings : [];
   if (roadWarnings.length === 0) {
-    addBadge(warnings, "No road warnings reported", "badge-ok");
+    addBadge(warnings, "No road warnings reported", "badge badge-ok");
   } else {
     roadWarnings.forEach((warning) => addBadge(warnings, warning, "badge"));
   }
