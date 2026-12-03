@@ -37,13 +37,6 @@ def build_url(orig, dest, unit="k", route_type="fastest", avoids=None):
     return MAIN_API + urllib.parse.urlencode(params, doseq=True)
 
 
-def safe_url(url):
-    """Return the URL with the API key hidden, so it is safe to print or screenshot."""
-    if API_KEY:
-        return url.replace(API_KEY, "****")
-    return url
-
-
 def get_route(orig, dest, unit="k", route_type="fastest", avoids=None):
     """Ask MapQuest for directions, using the options described in build_url.
 
