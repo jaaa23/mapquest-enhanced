@@ -12,10 +12,10 @@ enhancements.
 
 | # | Feature | Owner | Main files | Status |
 |---|---------|-------|------------|--------|
-| F1 | Trip form: input checks, loading state, avoid options, trip history panel | Miguel | `static/js/form.js`, `static/js/history.js` | In review |
+| F1 | Trip form: input checks, loading state, avoid options, trip history panel | Miguel | `static/js/form.js`, `static/js/history.js` | Done (PR #4, PR #6) |
 | F2 | API options (km/miles, route type, avoid tolls/highways) and the Flask backend | Jarrel | `mapquest_api.py`, `app.py` | Done (PR #2) |
-| F3 | Page layout and styling | Justine | `templates/index.html`, `static/css/style.css` | In progress |
-| F4 | Trip insights (warnings, arrival time, fuel cost, history file) and results display | Angelo | `insights.py`, `static/js/results.js` | Implemented; pending review |
+| F3 | Page layout and styling | Justine | `templates/index.html`, `static/css/style.css` | Done (PR #5) |
+| F4 | Trip insights (warnings, arrival time, fuel cost, history file) and results display | Angelo | `insights.py`, `static/js/results.js` | Done (commit 696b40b) |
 
 ## Progress so far
 
@@ -50,11 +50,12 @@ enhancements.
   - Automated tests cover route warnings, arrival and fuel calculations, history persistence,
     mile-to-kilometer fuel conversion, and the directions/history endpoints.
 
-**Next:** review and merge F4, then run the team's final QA and live demonstration.
+**Next (Project Activity 4):** add the backlog features in [`BACKLOG.md`](BACKLOG.md) and a
+GitHub Actions pipeline that runs the tests on every push and pull request.
 
 ## Setup
 
-1. Install Python 3.8+ and Git.
+1. Install Python 3.9+ and Git (Node.js is optional, only for the JavaScript syntax check).
 2. Clone the repo and install the libraries:
    ```bash
    git clone https://github.com/jaaa23/mapquest-enhanced.git
@@ -81,11 +82,20 @@ for HTML/CSS/JS changes just refresh the browser (Ctrl+F5 if the old version sti
 
 ## Tests
 
-Run the automated API and insight tests from the repository root:
+Run the automated API and insight tests from the repository root (the tests import
+`app.py` from there). They mock the MapQuest call and use a temporary history file, so
+they need no API key, no internet and no `.env`:
 
 ```bash
-py -m unittest discover -s tests       # Windows
-python3 -m unittest discover -s tests  # Mac/Linux
+py -m unittest discover -s tests -v        # Windows
+python3 -m unittest discover -s tests -v   # Mac/Linux
+```
+
+Check the JavaScript files for syntax errors (needs Node.js):
+
+```bash
+node --check static/js/form.js
+node --check static/js/history.js
 node --check static/js/results.js
 ```
 
@@ -172,6 +182,7 @@ The JavaScript looks these up, so keep them in `index.html` even when restyling:
 `route-form`, `orig`, `dest`, `unit`, `route-type`, `avoid-tolls`, `avoid-highways`,
 `km-per-liter`, `fuel-price`, `submit-btn`, `error-box`, `results`, `summary`, `warnings`,
 `steps`, `history`, `clear-history-btn`.
+`form.js` also looks up the `.results-column` class (to scroll back to the results), so keep it too.
 
 ## Shared CSS classes
 
@@ -183,6 +194,7 @@ Defined in `static/css/style.css` (section 6) for the JavaScript to add or remov
 | `.badge` | Road warnings (F4). Amber by default; add `.badge-info` (blue) or `.badge-ok` (green). | `<span class="badge">Toll roads</span>` |
 | `.input-error` | An input or select that failed a check (F1). Optional message under it with `.error-text`. | `input.classList.add("input-error")` |
 | `.loading` | While waiting for the server (F1). On the button it shows a spinner (also set `disabled`); on other elements it fades the old content. | `button.classList.add("loading")` |
+| `.history-row` | A clickable row in the Recent trips table (F1, defined in section 5). | `row.className = "history-row"` |
 
 Show and hide elements with the `hidden` attribute, as the JavaScript does now; the CSS
 makes sure `hidden` always wins.
