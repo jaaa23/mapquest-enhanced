@@ -13,3 +13,6 @@ trip_history.csv
 # Editors / OS
 .vscode/
 .DS_Store
+
+# Test output written by the CI test command
+test-results.txt
