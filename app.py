@@ -85,10 +85,14 @@ def directions():
 
 @app.get("/api/map")
 def route_map():
-    """Return a picture of the route from orig to dest (F7, owner: Justine).
+    """Return a picture of the route (F7, owner: Justine).
 
+    Query string: orig, dest, and optionally routeType and avoids (repeat avoids
+    for each value), with the same allowed values as POST /api/directions.
     The page shows it as <img src="/api/map?orig=...&dest=...">.
-    The server fetches the image from MapQuest, so the API key never
+
+    The route is asked for first, then MapQuest draws that exact route, zoomed so
+    the whole path fits. Both calls happen on the server, so the API key never
     reaches the browser.
     """
     orig = request.args.get("orig", "").strip()
@@ -96,8 +100,14 @@ def route_map():
     if not orig or not dest:
         return error_reply(611, STATUS_MESSAGES[611], 400)
 
+    options = {"routeType": request.args.get("routeType"), "avoids": request.args.getlist("avoids")}
+    _unit, route_type, avoids = read_options(options)
     try:
-        ok, image, content_type = get_map(orig, dest)
+        status, json_data, _url = get_route(orig, dest, "k", route_type, avoids)
+        route = json_data.get("route", {}) if status == 0 else {}
+        if "sessionId" not in route or "boundingBox" not in route:
+            return error_reply(status, "MapQuest could not find this route for the map.", 502)
+        ok, image, content_type = get_map(route["sessionId"], route["boundingBox"])
     except requests.exceptions.RequestException:
         return error_reply(None, "Could not reach MapQuest for the map.", 502)
     if not ok:

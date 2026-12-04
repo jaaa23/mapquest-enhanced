@@ -50,16 +50,25 @@ function showResults(data) {
 
 // Route map (F7, owner: Justine).
 // The image comes from our own server (GET /api/map), which asks MapQuest for it,
-// so the API key never reaches the browser. The map stays hidden until the image
-// has loaded, and stays hidden if it fails: the directions still work without it.
+// so the API key never reaches the browser. The route type and avoid options are
+// sent too, so the map shows the same route as the directions.
+// The map stays hidden until the image has loaded, and stays hidden if it fails:
+// the directions still work without it.
 function showMap(orig, dest) {
   const box = document.getElementById("map-box");
   const img = document.getElementById("route-map");
+  const params = new URLSearchParams({ orig, dest });
+  params.append("routeType", document.getElementById("route-type").value);
+  ["avoid-tolls", "avoid-highways"].forEach((id) => {
+    const checkbox = document.getElementById(id);
+    if (checkbox.checked) params.append("avoids", checkbox.value);
+  });
+
   box.hidden = true;
   img.onload = () => { box.hidden = false; };
   img.onerror = () => { box.hidden = true; };
   img.alt = `Map of the route from ${orig} to ${dest}`;
-  img.src = `/api/map?orig=${encodeURIComponent(orig)}&dest=${encodeURIComponent(dest)}`;
+  img.src = `/api/map?${params}`;
 }
 
 function hideMap() {

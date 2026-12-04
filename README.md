@@ -191,14 +191,16 @@ Error reply (HTTP 400 or 502):
 {"ok": false, "status": 402, "message": "We couldn't find a route. ..."}
 ```
 
-**`GET /api/map?orig=...&dest=...`** – the route drawn as a map image (F7). The page
-uses it as an `<img src>`. Flask asks the MapQuest Static Map API for the image, so the
-API key never reaches the browser.
+**`GET /api/map?orig=...&dest=...&routeType=...&avoids=...`** – the route drawn as a map
+image (F7). The page uses it as an `<img src>`. `routeType` and `avoids` are optional, with
+the same values as above (repeat `avoids` for each one). Flask first asks for the route,
+then asks the MapQuest Static Map API to draw that exact route, zoomed so the whole path
+fits. Both calls happen on the server, so the API key never reaches the browser.
 
 Success reply: the image itself (HTTP 200, `image/jpeg`).
 
 Error replies (JSON): HTTP 400 when `orig` or `dest` is missing, HTTP 502 when MapQuest
-can't be reached or doesn't send an image:
+can't be reached, finds no route, or doesn't send an image:
 ```json
 {"ok": false, "status": null, "message": "MapQuest could not draw a map for this route."}
 ```
