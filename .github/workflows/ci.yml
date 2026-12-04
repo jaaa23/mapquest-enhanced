@@ -1,0 +1,76 @@
+# CI pipeline (TKT-402, feature F5).
+# Lints the Python code, runs the unit tests and checks the JavaScript syntax
+# on every push and on every pull request into main. The "test" job is the
+# required status check for merging into main.
+
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One run per branch or PR: a new push cancels the older run that is still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt flake8
+
+      # Only real errors: syntax errors and undefined names. Style is not checked.
+      - name: Lint with flake8
+        run: >-
+          flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
+          --exclude=original,.git,__pycache__
+
+      # The tests mock get_route, so they need no MAPQUEST_KEY and no internet.
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee test-results.txt
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+
+      - name: Check JavaScript syntax
+        run: |
+          status=0
+          for file in static/js/*.js; do
+            echo "node --check $file"
+            node --check "$file" || status=1
+          done
+          exit $status
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: test-results.txt
+          retention-days: 7
+          if-no-files-found: ignore
