@@ -102,10 +102,11 @@ node --check static/js/results.js
 ```
 
 The checks cover valid and invalid fuel inputs, both MapQuest duration fields, road-warning
-flags, newest-first history and CSV headers, route option unit conversion, successful history
-saving, and invalid-route errors. For the live demo, also test one route with fuel inputs filled
-in, one route with fuel inputs blank, a route with road warnings if available, an invalid place,
-and selecting a recent trip to run it again.
+flags, newest-first history and CSV headers, route option defaults and URL parameters, successful
+history saving, invalid-route and missing-location errors, and network failures. The tests mock
+MapQuest calls and do not need an API key or internet. For the live demo, also test one route with
+fuel inputs filled in, one route with fuel inputs blank, a route with road warnings if available,
+an invalid place, and selecting a recent trip to run it again.
 
 ## CI/CD pipeline
 
