@@ -12,6 +12,7 @@ How the pieces fit together:
         |  JavaScript sends the form as JSON to  POST /api/directions
         v
     app.py (this file)  ->  mapquest_api.py  ->  MapQuest Directions API
+        |                                    ->  MapQuest Static Map API (GET /api/map)
         |                ->  insights.py      (warnings, arrival time, fuel cost, history)
         v
     JSON reply  ->  static/js/results.js draws it on the page
@@ -21,11 +22,11 @@ Keep them the same, or tell the whole team before changing them.
 """
 
 import requests
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 
 import insights
 from config import API_KEY
-from mapquest_api import get_route
+from mapquest_api import get_map, get_route
 
 MILES_TO_KM = 1.609
 
@@ -80,6 +81,29 @@ def directions():
     route = json_data["route"]
     insights.save_trip(orig, dest, route)
     return jsonify(build_reply(orig, dest, route, data, unit))
+
+
+@app.get("/api/map")
+def route_map():
+    """Return a picture of the route from orig to dest (F7, owner: Justine).
+
+    The page shows it as <img src="/api/map?orig=...&dest=...">.
+    The server fetches the image from MapQuest, so the API key never
+    reaches the browser.
+    """
+    orig = request.args.get("orig", "").strip()
+    dest = request.args.get("dest", "").strip()
+    if not orig or not dest:
+        return error_reply(611, STATUS_MESSAGES[611], 400)
+
+    try:
+        ok, image, content_type = get_map(orig, dest)
+    except requests.exceptions.RequestException:
+        return error_reply(None, "Could not reach MapQuest for the map.", 502)
+    if not ok:
+        return error_reply(None, "MapQuest could not draw a map for this route.", 502)
+
+    return Response(image, content_type=content_type)
 
 
 @app.get("/api/history")

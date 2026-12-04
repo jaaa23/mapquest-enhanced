@@ -301,6 +301,21 @@ label.check input {
 
 #warnings p { margin: 0; color: var(--warn); }
 
+/* Route map (F7): shown under the warnings, scales down on small screens. */
+.route-map {
+  margin: 16px 0 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--row-alt);
+}
+
+.route-map img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
 /* Long direction lists scroll sideways on very small screens instead of breaking the page. */
 .table-wrap { overflow-x: auto; }
 

@@ -151,13 +151,13 @@ without any error, so check that the route starts and ends where you expect.
 | File | What it does |
 |------|--------------|
 | `app.py` | Flask server: serves the page and the two JSON endpoints below. |
-| `mapquest_api.py` | Builds the request URL and calls MapQuest. No output. |
+| `mapquest_api.py` | Builds the request URLs and calls MapQuest (directions and the route map image). No output. |
 | `insights.py` | Extra info from the route: warnings, arrival time, fuel cost, trip history. |
 | `config.py` | Loads the API key from `.env` and constants. |
 | `templates/index.html` | The page structure. |
 | `static/css/style.css` | The page styling. |
 | `static/js/form.js` | Reads and checks the form, calls `/api/directions`. |
-| `static/js/results.js` | Draws the summary, warnings and steps; shows errors. |
+| `static/js/results.js` | Draws the summary, warnings, route map and steps; shows errors. |
 | `static/js/history.js` | Loads, shows and clears recent trips through `/api/history`. |
 | `original/` | The unchanged lab code, for comparison. |
 
@@ -191,6 +191,19 @@ Error reply (HTTP 400 or 502):
 {"ok": false, "status": 402, "message": "We couldn't find a route. ..."}
 ```
 
+**`GET /api/map?orig=...&dest=...`** – the route drawn as a map image (F7). The page
+uses it as an `<img src>`. Flask asks the MapQuest Static Map API for the image, so the
+API key never reaches the browser.
+
+Success reply: the image itself (HTTP 200, `image/jpeg`).
+
+Error replies (JSON): HTTP 400 when `orig` or `dest` is missing, HTTP 502 when MapQuest
+can't be reached or doesn't send an image:
+```json
+{"ok": false, "status": null, "message": "MapQuest could not draw a map for this route."}
+```
+The page hides the map when it fails; the directions still show.
+
 **`GET /api/history`** – reply:
 ```json
 {"trips": [{"date": "2026-11-03 14:05", "from": "...", "to": "...",
@@ -211,7 +224,7 @@ Error reply (HTTP 500), for example when `trip_history.csv` is open in another p
 The JavaScript looks these up, so keep them in `index.html` even when restyling:
 `route-form`, `orig`, `dest`, `unit`, `route-type`, `avoid-tolls`, `avoid-highways`,
 `km-per-liter`, `fuel-price`, `submit-btn`, `error-box`, `results`, `summary`, `warnings`,
-`steps`, `history`, `clear-history-btn`.
+`steps`, `history`, `clear-history-btn`, `map-box`, `route-map`.
 `form.js` also looks up the `.results-column` class (to scroll back to the results), so keep it too.
 
 ## Shared CSS classes

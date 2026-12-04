@@ -104,6 +104,12 @@
         <div id="summary"></div>
         <div id="warnings"></div>
 
+        <!-- Route map (F7, Justine). results.js sets the src to /api/map?orig=...&dest=...
+             and shows the figure only after the image has loaded. -->
+        <figure id="map-box" class="route-map" hidden>
+          <img id="route-map" alt="Map of the route" width="600" height="360">
+        </figure>
+
         <h2 class="card-title">Turn-by-turn directions</h2>
         <div class="table-wrap">
           <table id="steps-table" class="steps-table">

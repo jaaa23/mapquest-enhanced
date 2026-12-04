@@ -44,7 +44,30 @@ function showResults(data) {
     row.insertCell().textContent = `${step.distance} ${s.unit}`;
   });
 
+  showMap(s.from, s.to);
   document.getElementById("results").hidden = false;
+}
+
+// Route map (F7, owner: Justine).
+// The image comes from our own server (GET /api/map), which asks MapQuest for it,
+// so the API key never reaches the browser. The map stays hidden until the image
+// has loaded, and stays hidden if it fails: the directions still work without it.
+function showMap(orig, dest) {
+  const box = document.getElementById("map-box");
+  const img = document.getElementById("route-map");
+  box.hidden = true;
+  img.onload = () => { box.hidden = false; };
+  img.onerror = () => { box.hidden = true; };
+  img.alt = `Map of the route from ${orig} to ${dest}`;
+  img.src = `/api/map?orig=${encodeURIComponent(orig)}&dest=${encodeURIComponent(dest)}`;
+}
+
+function hideMap() {
+  const img = document.getElementById("route-map");
+  img.onload = null;
+  img.onerror = null;
+  img.removeAttribute("src");
+  document.getElementById("map-box").hidden = true;
 }
 
 function showError(message) {
@@ -52,6 +75,7 @@ function showError(message) {
   box.textContent = message;
   box.hidden = false;
   document.getElementById("results").hidden = true;
+  hideMap();
 }
 
 function clearMessages() {

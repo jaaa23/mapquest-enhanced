@@ -2,6 +2,7 @@
 mapquest_api.py - Everything that talks to the MapQuest Directions API.
 
 Owner: Jarrel (Feature F2 - API options and backend)
+Route map (build_map_url, get_map): Justine (Feature F7)
 
 This file builds the request URL, sends it, and returns the JSON reply.
 It does NOT print or show anything; app.py turns the reply into JSON
@@ -12,7 +13,7 @@ import urllib.parse
 
 import requests
 
-from config import API_KEY, MAIN_API
+from config import API_KEY, MAIN_API, MAP_SIZE, STATIC_MAP_API
 
 
 def build_url(orig, dest, unit="k", route_type="fastest", avoids=None):
@@ -56,3 +57,29 @@ def get_route(orig, dest, unit="k", route_type="fastest", avoids=None):
     json_data = response.json()
     status = json_data["info"]["statuscode"]
     return status, json_data, url
+
+
+def build_map_url(orig, dest):
+    """Build the Static Map API URL that draws the route from orig to dest.
+
+    The URL holds the API key, so it is only used on the server (app.py
+    sends the image to the browser, never the URL).
+    """
+    params = {"key": API_KEY, "start": orig, "end": dest, "size": MAP_SIZE}
+    return STATIC_MAP_API + urllib.parse.urlencode(params)
+
+
+def get_map(orig, dest):
+    """Ask MapQuest for a picture of the route from orig to dest.
+
+    Returns:
+        tuple: (ok, image_bytes, content_type)
+            ok (bool): True only if MapQuest sent back an image
+            image_bytes (bytes): the image, or b"" when ok is False
+            content_type (str): e.g. "image/jpeg", or "" when ok is False
+    """
+    response = requests.get(build_map_url(orig, dest), timeout=15)
+    content_type = response.headers.get("Content-Type", "")
+    if response.status_code != 200 or not content_type.startswith("image/"):
+        return False, b"", ""
+    return True, response.content, content_type
