@@ -6,6 +6,9 @@ The API key is NOT written in the code. It is read from a file named .env
 environment variable called MAPQUEST_KEY.
 
 Setup: copy .env.example to .env and paste your own key after the = sign.
+
+The Webex settings (F9) are optional. When either one is empty, no trip
+summary is posted and the rest of the app works as before.
 """
 
 import os
@@ -20,3 +23,7 @@ MAIN_API = "https://www.mapquestapi.com/directions/v2/route?"
 
 # Your personal MapQuest Consumer Key.
 API_KEY = os.getenv("MAPQUEST_KEY", "")
+
+# Webex bot token and the ID of the room (space) that gets the trip summaries (F9).
+WEBEX_TOKEN = os.getenv("WEBEX_TOKEN", "")
+WEBEX_ROOM_ID = os.getenv("WEBEX_ROOM_ID", "")

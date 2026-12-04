@@ -13,6 +13,7 @@ How the pieces fit together:
         v
     app.py (this file)  ->  mapquest_api.py  ->  MapQuest Directions API
         |                ->  insights.py      (warnings, arrival time, fuel cost, history)
+        |                ->  webex_api.py     ->  Webex Messages API  (trip summary, F9)
         v
     JSON reply  ->  static/js/results.js draws it on the page
 
@@ -20,12 +21,17 @@ The JSON formats are written out in README.md ("API contract").
 Keep them the same, or tell the whole team before changing them.
 """
 
+import logging
+
 import requests
 from flask import Flask, jsonify, render_template, request
 
 import insights
+import webex_api
 from config import API_KEY
 from mapquest_api import get_route
+
+log = logging.getLogger(__name__)
 
 MILES_TO_KM = 1.609
 
@@ -78,8 +84,17 @@ def directions():
         return error_reply(status, message, 400)
 
     route = json_data["route"]
+    reply = build_reply(orig, dest, route, data, unit)
     insights.save_trip(orig, dest, route)
-    return jsonify(build_reply(orig, dest, route, data, unit))
+
+    # F9: post the trip to the team's Webex room. send_trip_summary never raises,
+    # but this second safety net makes sure a Webex bug can never break directions.
+    try:
+        webex_api.send_trip_summary(reply["summary"])
+    except Exception as error:
+        log.warning("Webex summary failed: %s", type(error).__name__)
+
+    return jsonify(reply)
 
 
 @app.get("/api/history")
