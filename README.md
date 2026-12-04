@@ -18,7 +18,7 @@ enhancements.
 | F2 | API options (km/miles, route type, avoid tolls/highways) and the Flask backend | Jarrel | `mapquest_api.py`, `app.py` | Done (PR #2) |
 | F3 | Page layout and styling | Justine | `templates/index.html`, `static/css/style.css` | Done (PR #5) |
 | F4 | Trip insights (warnings, arrival time, fuel cost, history file) and results display | Angelo | `insights.py`, `static/js/results.js` | Done (commit 696b40b) |
-| F9 | Webex trip summary: posts every successful route to the team's Webex room | Jarrel | `webex_api.py`, `app.py` | In progress (TKT-407, Issue #12) |
+| F9 | Webex trip summary: posts every successful route to the team's Webex room | Jarrel | `webex_api.py`, `app.py` | Done (PR #20) |
 
 ## Progress so far
 
