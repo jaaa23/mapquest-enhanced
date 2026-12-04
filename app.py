@@ -34,6 +34,9 @@ ALLOWED_UNITS = ("k", "m")
 ALLOWED_TYPES = ("fastest", "shortest", "pedestrian", "bicycle")
 ALLOWED_AVOIDS = ("Toll Road", "Limited Access")
 
+# Most stops allowed between the start and the destination (F6).
+MAX_STOPS = 3
+
 app = Flask(__name__)
 
 # Friendly messages for MapQuest status codes.
@@ -54,7 +57,8 @@ def index():
 def directions():
     """Get directions for the form the browser sent.
 
-    Expects JSON: {"orig", "dest", "unit", "routeType", "avoids", "kmPerLiter", "fuelPrice"}
+    Expects JSON: {"orig", "dest", "stops", "unit", "routeType", "avoids",
+                   "kmPerLiter", "fuelPrice"}   ("stops" is optional)
     Returns JSON: see README.md, "API contract".
     """
     data = request.get_json(silent=True)
@@ -67,9 +71,13 @@ def directions():
     if not orig or not dest:
         return error_reply(611, STATUS_MESSAGES[611], 400)
 
+    stops, stops_problem = read_stops(data)
+    if stops_problem:
+        return error_reply(None, stops_problem, 400)
+
     unit, route_type, avoids = read_options(data)
     try:
-        status, json_data, _url = get_route(orig, dest, unit, route_type, avoids)
+        status, json_data, _url = get_route(orig, dest, unit, route_type, avoids, stops)
     except requests.exceptions.RequestException:
         return error_reply(None, "Could not reach MapQuest. Check your internet connection.", 502)
 
@@ -78,8 +86,9 @@ def directions():
         return error_reply(status, message, 400)
 
     route = json_data["route"]
+    # History keeps only the start and the destination, not the stops.
     insights.save_trip(orig, dest, route)
-    return jsonify(build_reply(orig, dest, route, data, unit))
+    return jsonify(build_reply(orig, dest, route, data, unit, stops))
 
 
 @app.get("/api/history")
@@ -111,7 +120,25 @@ def read_options(data):
     return unit, route_type, avoids
 
 
-def build_reply(orig, dest, route, data, unit):
+def read_stops(data):
+    """Return (stops, problem) for the optional "stops" list (F6).
+
+    Blank stops are dropped, so an empty "Add stop" box is simply ignored.
+    problem is None when the stops are fine, or a message for a 400 reply.
+    """
+    stops = data.get("stops")
+    if stops is None:
+        return [], None
+    if not isinstance(stops, list):
+        return [], "Stops must be sent as a list of places."
+    cleaned = [str(stop).strip() for stop in stops if stop is not None]
+    cleaned = [stop for stop in cleaned if stop]
+    if len(cleaned) > MAX_STOPS:
+        return [], f"You can add up to {MAX_STOPS} stops. Please remove one."
+    return cleaned, None
+
+
+def build_reply(orig, dest, route, data, unit, stops=None):
     """Turn MapQuest's big JSON into the small JSON our page needs."""
     # MapQuest already returns distances in the unit we asked for.
     unit_label = "km" if unit == "k" else "mi"
@@ -127,6 +154,7 @@ def build_reply(orig, dest, route, data, unit):
         "ok": True,
         "summary": {
             "from": orig,
+            "stops": list(stops or []),
             "to": dest,
             "duration": route["formattedTime"],
             "distance": distance,
@@ -136,13 +164,18 @@ def build_reply(orig, dest, route, data, unit):
             "arrival": insights.arrival_time(route),
         },
         "warnings": insights.road_warnings(route),
+        # A trip with stops has one leg per part (start > stop 1 > ... > destination),
+        # so the steps of every leg are joined into one numbered list.
         "steps": [
             {
                 "n": i,
                 "narrative": m["narrative"],
                 "distance": round(m["distance"], 2),
             }
-            for i, m in enumerate(route["legs"][0]["maneuvers"], start=1)
+            for i, m in enumerate(
+                (m for leg in route.get("legs", []) for m in leg.get("maneuvers", [])),
+                start=1,
+            )
         ],
     }
 
