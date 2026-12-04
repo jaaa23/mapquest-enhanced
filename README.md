@@ -1,5 +1,7 @@
 # MapQuest Directions – Web
 
+[![CI](https://github.com/jaaa23/mapquest-enhanced/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jaaa23/mapquest-enhanced/actions/workflows/ci.yml?query=branch%3Amain)
+
 A local web app that gives turn-by-turn directions between two places using the
 **MapQuest Directions API**. A Python **Flask** server talks to MapQuest and keeps
 the API key private; the page is plain **HTML, CSS and JavaScript**.
@@ -50,8 +52,8 @@ enhancements.
   - Automated tests cover route warnings, arrival and fuel calculations, history persistence,
     mile-to-kilometer fuel conversion, and the directions/history endpoints.
 
-**Next (Project Activity 4):** add the backlog features in [`BACKLOG.md`](BACKLOG.md) and a
-GitHub Actions pipeline that runs the tests on every push and pull request.
+**Next (Project Activity 4):** add the backlog features in [`BACKLOG.md`](BACKLOG.md). The
+GitHub Actions pipeline (F5) is described in [CI/CD pipeline](#cicd-pipeline).
 
 ## Setup
 
@@ -104,6 +106,34 @@ flags, newest-first history and CSV headers, route option unit conversion, succe
 saving, and invalid-route errors. For the live demo, also test one route with fuel inputs filled
 in, one route with fuel inputs blank, a route with road warnings if available, an invalid place,
 and selecting a recent trip to run it again.
+
+## CI/CD pipeline
+
+GitHub Actions runs the workflow in [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+on **every push to any branch** and on **every pull request into `main`**. If you push again
+while a run is still going on the same branch or PR, the older run is cancelled.
+
+The single job, `test`, runs on Ubuntu with Python 3.11 and Node 20 and checks:
+
+1. **flake8**: syntax errors and undefined names only (no style rules); `original/` is skipped.
+2. **Unit tests**: `python -m unittest discover -s tests -v` from the repository root.
+3. **JavaScript syntax**: `node --check` on every file in `static/js/`.
+
+The tests mock the MapQuest call, so the pipeline needs **no API key, no secrets and no
+internet**.
+
+**Merging into `main`** is blocked until the `test` check passes **and** one teammate approves
+the pull request.
+
+**If a run fails:**
+
+1. Open the **Actions** tab on GitHub (or click the red ✗ next to the commit or in the PR)
+   and open the failed run.
+2. Click the `test` job and expand the red step to see the error.
+3. For test failures, download the **test-results** artifact from the run's summary page
+   (kept for 7 days). It holds the full unittest output.
+4. Run the same commands locally (see [Tests](#tests)), fix the problem and push again;
+   the pipeline reruns automatically.
 
 ## Entering locations
 
