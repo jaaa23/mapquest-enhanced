@@ -12,6 +12,7 @@ How the pieces fit together:
         |  JavaScript sends the form as JSON to  POST /api/directions
         v
     app.py (this file)  ->  mapquest_api.py  ->  MapQuest Directions API
+        |                                    ->  MapQuest Static Map API (GET /api/map)
         |                ->  insights.py      (warnings, arrival time, fuel cost, history)
         |                ->  webex_api.py     ->  Webex Messages API  (trip summary, F9)
         v
@@ -24,12 +25,12 @@ Keep them the same, or tell the whole team before changing them.
 import logging
 
 import requests
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 
 import insights
 import webex_api
 from config import API_KEY
-from mapquest_api import get_route
+from mapquest_api import get_map, get_route
 
 log = logging.getLogger(__name__)
 
@@ -104,6 +105,44 @@ def directions():
         log.warning("Webex summary failed: %s", type(error).__name__)
 
     return jsonify(reply)
+
+
+@app.get("/api/map")
+def route_map():
+    """Return a picture of the route (F7, owner: Justine).
+
+    Query string: orig, dest, and optionally stops, routeType and avoids (repeat
+    stops and avoids for each value), with the same rules as POST /api/directions.
+    The page shows it as <img src="/api/map?orig=...&dest=...">.
+
+    The route is asked for first, then MapQuest draws that exact route, zoomed so
+    the whole path fits. Both calls happen on the server, so the API key never
+    reaches the browser.
+    """
+    orig = request.args.get("orig", "").strip()
+    dest = request.args.get("dest", "").strip()
+    if not orig or not dest:
+        return error_reply(611, STATUS_MESSAGES[611], 400)
+
+    # Same stops as the directions (F6), so the map draws the same route.
+    stops, stops_problem = read_stops({"stops": request.args.getlist("stops")})
+    if stops_problem:
+        return error_reply(None, stops_problem, 400)
+
+    options = {"routeType": request.args.get("routeType"), "avoids": request.args.getlist("avoids")}
+    _unit, route_type, avoids = read_options(options)
+    try:
+        status, json_data, _url = get_route(orig, dest, "k", route_type, avoids, stops)
+        route = json_data.get("route", {}) if status == 0 else {}
+        if "sessionId" not in route or "boundingBox" not in route:
+            return error_reply(status, "MapQuest could not find this route for the map.", 502)
+        ok, image, content_type = get_map(route["sessionId"], route["boundingBox"])
+    except requests.exceptions.RequestException:
+        return error_reply(None, "Could not reach MapQuest for the map.", 502)
+    if not ok:
+        return error_reply(None, "MapQuest could not draw a map for this route.", 502)
+
+    return Response(image, content_type=content_type)
 
 
 @app.get("/api/history")

@@ -2,6 +2,7 @@
 mapquest_api.py - Everything that talks to the MapQuest Directions API.
 
 Owner: Jarrel (Feature F2 - API options and backend)
+Route map (build_map_url, get_map): Justine (Feature F7)
 
 This file builds the request URL, sends it, and returns the JSON reply.
 It does NOT print or show anything; app.py turns the reply into JSON
@@ -12,7 +13,7 @@ import urllib.parse
 
 import requests
 
-from config import API_KEY, MAIN_API
+from config import API_KEY, MAIN_API, MAP_MARGIN, MAP_SIZE, STATIC_MAP_API
 
 
 def build_url(orig, dest, unit="k", route_type="fastest", avoids=None, stops=None):
@@ -61,3 +62,42 @@ def get_route(orig, dest, unit="k", route_type="fastest", avoids=None, stops=Non
     json_data = response.json()
     status = json_data["info"]["statuscode"]
     return status, json_data, url
+
+
+def build_map_url(session_id, bounding_box):
+    """Build the Static Map API URL that draws a route we already asked for.
+
+    Args:
+        session_id (str): route["sessionId"] from the directions reply. The map
+            draws exactly that route, so it follows the route type and avoids.
+        bounding_box (dict): route["boundingBox"], {"ul": {lat, lng}, "lr": {lat, lng}}.
+            The map is zoomed to fit this box, so the whole path is visible.
+
+    The URL holds the API key, so it is only used on the server (app.py
+    sends the image to the browser, never the URL).
+    """
+    ul, lr = bounding_box["ul"], bounding_box["lr"]
+    params = {
+        "key": API_KEY,
+        "session": session_id,
+        "boundingBox": f"{ul['lat']},{ul['lng']},{lr['lat']},{lr['lng']}",
+        "margin": MAP_MARGIN,
+        "size": MAP_SIZE,
+    }
+    return STATIC_MAP_API + urllib.parse.urlencode(params)
+
+
+def get_map(session_id, bounding_box):
+    """Ask MapQuest for a picture of a route (see build_map_url for the arguments).
+
+    Returns:
+        tuple: (ok, image_bytes, content_type)
+            ok (bool): True only if MapQuest sent back an image
+            image_bytes (bytes): the image, or b"" when ok is False
+            content_type (str): e.g. "image/jpeg", or "" when ok is False
+    """
+    response = requests.get(build_map_url(session_id, bounding_box), timeout=15)
+    content_type = response.headers.get("Content-Type", "")
+    if response.status_code != 200 or not content_type.startswith("image/"):
+        return False, b"", ""
+    return True, response.content, content_type

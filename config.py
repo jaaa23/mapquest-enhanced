@@ -21,6 +21,15 @@ load_dotenv()
 # Base URL of the MapQuest Directions "route" endpoint.
 MAIN_API = "https://www.mapquestapi.com/directions/v2/route?"
 
+# Base URL of the MapQuest Static Map API (draws a route as an image).
+STATIC_MAP_API = "https://www.mapquestapi.com/staticmap/v5/map?"
+
+# Size of the route map image, in pixels (width,height).
+MAP_SIZE = "800,480"
+
+# Empty space, in pixels, kept around the route so the whole path fits in the map.
+MAP_MARGIN = 50
+
 # Your personal MapQuest Consumer Key.
 API_KEY = os.getenv("MAPQUEST_KEY", "")
 
