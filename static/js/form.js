@@ -5,6 +5,10 @@
   Uses showResults(), showError() and clearMessages() from results.js,
   and loadHistory() from history.js.
 
+  Multiple stops (F6): "+ Add stop" adds up to MAX_STOPS boxes between the start
+  and the destination, each with its own remove (x) button. Filled-in stops are
+  sent in order as "stops"; blank ones are left out.
+
   Flow when the user clicks "Get directions":
     1. Read every field into one payload (the format is in README.md, "API contract").
     2. Check the input here first, so obvious mistakes never reach the server.
@@ -20,6 +24,16 @@ const LOADING_TEXT = "Getting directions...";
 
 // The avoid checkboxes. Their value="" attributes are the exact values app.py accepts.
 const AVOID_IDS = ["avoid-tolls", "avoid-highways"];
+
+// Stops between the start and the destination (F6). app.py allows the same maximum.
+const MAX_STOPS = 3;
+const stopsList = document.getElementById("stops-list");
+const addStopBtn = document.getElementById("add-stop-btn");
+
+addStopBtn.addEventListener("click", () => {
+  const input = addStop();
+  if (input) input.focus();
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault(); // stop the browser from reloading the page
@@ -65,6 +79,9 @@ function readForm() {
   return {
     orig: field("orig").value.trim(),
     dest: field("dest").value.trim(),
+    stops: stopInputs()
+      .map((input) => input.value.trim())
+      .filter((stop) => stop !== ""), // blank stop boxes are ignored
     unit: field("unit").value,
     routeType: field("route-type").value,
     avoids: AVOID_IDS
@@ -92,7 +109,12 @@ function checkInput(payload) {
     return { message: `Please enter ${which}.`, fields: missing };
   }
 
-  if (sameLocation(payload.orig, payload.dest)) {
+  if (payload.stops.length > MAX_STOPS) {
+    return { message: `You can add up to ${MAX_STOPS} stops.`, fields: stopInputs() };
+  }
+
+  // Only a trip with no stops can't start and end in the same place (a round trip is fine).
+  if (payload.stops.length === 0 && sameLocation(payload.orig, payload.dest)) {
     return {
       message: "The starting location and the destination are the same. Please change one of them.",
       fields: [field("dest")],
@@ -181,12 +203,75 @@ function setLoading(isLoading) {
   form.setAttribute("aria-busy", String(isLoading));
 }
 
+/* ---------- Stops (F6) ---------- */
+
+// Add one empty stop row before the destination. Returns its input, or null at the maximum.
+function addStop() {
+  if (stopInputs().length >= MAX_STOPS) return null;
+
+  const row = document.createElement("div");
+  row.className = "field stop-row-field";
+
+  const label = document.createElement("label");
+  const line = document.createElement("div");
+  line.className = "stop-row";
+
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "stop-input";
+  input.placeholder = "e.g. Makati";
+  input.autocomplete = "off";
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "btn-remove-stop";
+  remove.textContent = "×";
+  remove.addEventListener("click", () => {
+    row.remove();
+    updateStops();
+    addStopBtn.focus();
+  });
+
+  line.append(input, remove);
+  row.append(label, line);
+  stopsList.appendChild(row);
+  updateStops();
+  return input;
+}
+
+// Remove every stop (used when a past trip is planned again).
+function clearStops() {
+  stopsList.replaceChildren();
+  updateStops();
+}
+
+// Renumber the stop labels and turn "Add stop" off at the maximum.
+function updateStops() {
+  stopsList.querySelectorAll(".stop-row-field").forEach((row, i) => {
+    const id = `stop-${i + 1}`;
+    const label = row.querySelector("label");
+    label.textContent = `Stop ${i + 1}`;
+    label.htmlFor = id;
+    row.querySelector(".stop-input").id = id;
+    row.querySelector(".btn-remove-stop").setAttribute("aria-label", `Remove stop ${i + 1}`);
+  });
+  const full = stopInputs().length >= MAX_STOPS;
+  addStopBtn.disabled = full;
+  addStopBtn.textContent = full ? `Up to ${MAX_STOPS} stops` : "+ Add stop";
+}
+
+function stopInputs() {
+  return Array.from(stopsList.querySelectorAll(".stop-input"));
+}
+
 /* ---------- Used by history.js ---------- */
 
 // Put a past trip back into the form and get its directions again.
-// History only stores the two locations, so the other options stay as they are.
+// History only stores the two locations, so the other options stay as they are
+// and any stops are removed.
 function planAgain(trip) {
   if (submitBtn.disabled) return; // a request is already running
+  clearStops();
   field("orig").value = trip.from || "";
   field("dest").value = trip.to || "";
   // Recent trips sit below the results, so bring the results back into view.

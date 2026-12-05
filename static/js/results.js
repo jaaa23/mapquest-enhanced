@@ -11,7 +11,10 @@ function showResults(data) {
   const s = data.summary;
   const summary = document.getElementById("summary");
   summary.replaceChildren();
-  addLine(summary, `From ${s.from} to ${s.to}`);
+  // Trips with stops (F6) read "From Manila via Makati to Pasig".
+  const stops = Array.isArray(s.stops) ? s.stops : [];
+  const via = stops.length > 0 ? ` via ${stops.join(", ")}` : "";
+  addLine(summary, `From ${s.from}${via} to ${s.to}`);
 
   const stats = document.createElement("div");
   stats.className = "stats";

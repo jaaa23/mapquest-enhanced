@@ -15,7 +15,7 @@ import requests
 from config import API_KEY, MAIN_API
 
 
-def build_url(orig, dest, unit="k", route_type="fastest", avoids=None):
+def build_url(orig, dest, unit="k", route_type="fastest", avoids=None, stops=None):
     """Build the full request URL for a trip from orig to dest.
 
     Args:
@@ -24,20 +24,25 @@ def build_url(orig, dest, unit="k", route_type="fastest", avoids=None):
         unit (str): "k" for kilometers or "m" for miles
         route_type (str): "fastest", "shortest", "pedestrian" or "bicycle"
         avoids (list): road types to avoid, e.g. ["Toll Road", "Limited Access"]
+        stops (list): places to pass through between orig and dest, in order (F6).
+            MapQuest takes every stop as an extra "to", so the trip
+            Manila > Makati > Pasig is sent as from=Manila&to=Makati&to=Pasig.
 
     Returns:
         str: the URL to send to MapQuest.
     """
-    params = {"key": API_KEY, "from": orig, "to": dest,
+    # The stops come first and the destination last, so MapQuest visits them in order.
+    destinations = list(stops or []) + [dest]
+    params = {"key": API_KEY, "from": orig, "to": destinations,
               "unit": unit, "routeType": route_type}
     if avoids:
         params["avoids"] = avoids
 
-    # doseq=True sends each item of a list as its own avoids=... parameter.
+    # doseq=True sends each item of a list as its own to=... or avoids=... parameter.
     return MAIN_API + urllib.parse.urlencode(params, doseq=True)
 
 
-def get_route(orig, dest, unit="k", route_type="fastest", avoids=None):
+def get_route(orig, dest, unit="k", route_type="fastest", avoids=None, stops=None):
     """Ask MapQuest for directions, using the options described in build_url.
 
     Returns:
@@ -47,7 +52,7 @@ def get_route(orig, dest, unit="k", route_type="fastest", avoids=None):
             json_data (dict): the full JSON reply as a Python dictionary
             url (str): the URL that was requested
     """
-    url = build_url(orig, dest, unit, route_type, avoids)
+    url = build_url(orig, dest, unit, route_type, avoids, stops)
     # timeout stops the app from hanging forever if the network is down.
     response = requests.get(url, timeout=15)
     # A rejected key gets a plain-text reply, not JSON, so report the HTTP code.
