@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import app
 import insights
@@ -9,6 +9,11 @@ import insights
 
 class DirectionsEndpointTests(unittest.TestCase):
     def setUp(self):
+        # Never post to the real Webex room, even if .env holds a real token.
+        self.webex_patch = patch.object(app.webex_api, "send_trip_summary", MagicMock(return_value=False))
+        self.webex_patch.start()
+        self.addCleanup(self.webex_patch.stop)
+
         app.app.config.update(TESTING=True)
         self.client = app.app.test_client()
         self.history_directory = tempfile.TemporaryDirectory()

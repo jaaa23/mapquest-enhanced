@@ -12,7 +12,9 @@ How the pieces fit together:
         |  JavaScript sends the form as JSON to  POST /api/directions
         v
     app.py (this file)  ->  mapquest_api.py  ->  MapQuest Directions API
+        |                                    ->  MapQuest Static Map API (GET /api/map)
         |                ->  insights.py      (warnings, arrival time, fuel cost, history)
+        |                ->  webex_api.py     ->  Webex Messages API  (trip summary, F9)
         v
     JSON reply  ->  static/js/results.js draws it on the page
 
@@ -20,12 +22,17 @@ The JSON formats are written out in README.md ("API contract").
 Keep them the same, or tell the whole team before changing them.
 """
 
+import logging
+
 import requests
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 
 import insights
+import webex_api
 from config import API_KEY
-from mapquest_api import get_route
+from mapquest_api import get_map, get_route
+
+log = logging.getLogger(__name__)
 
 MILES_TO_KM = 1.609
 
@@ -33,6 +40,9 @@ MILES_TO_KM = 1.609
 ALLOWED_UNITS = ("k", "m")
 ALLOWED_TYPES = ("fastest", "shortest", "pedestrian", "bicycle")
 ALLOWED_AVOIDS = ("Toll Road", "Limited Access")
+
+# Most stops allowed between the start and the destination (F6).
+MAX_STOPS = 3
 
 app = Flask(__name__)
 
@@ -54,7 +64,8 @@ def index():
 def directions():
     """Get directions for the form the browser sent.
 
-    Expects JSON: {"orig", "dest", "unit", "routeType", "avoids", "kmPerLiter", "fuelPrice"}
+    Expects JSON: {"orig", "dest", "stops", "unit", "routeType", "avoids",
+                   "kmPerLiter", "fuelPrice"}   ("stops" is optional)
     Returns JSON: see README.md, "API contract".
     """
     data = request.get_json(silent=True)
@@ -67,9 +78,13 @@ def directions():
     if not orig or not dest:
         return error_reply(611, STATUS_MESSAGES[611], 400)
 
+    stops, stops_problem = read_stops(data)
+    if stops_problem:
+        return error_reply(None, stops_problem, 400)
+
     unit, route_type, avoids = read_options(data)
     try:
-        status, json_data, _url = get_route(orig, dest, unit, route_type, avoids)
+        status, json_data, _url = get_route(orig, dest, unit, route_type, avoids, stops)
     except requests.exceptions.RequestException:
         return error_reply(None, "Could not reach MapQuest. Check your internet connection.", 502)
 
@@ -78,8 +93,56 @@ def directions():
         return error_reply(status, message, 400)
 
     route = json_data["route"]
+    # History keeps only the start and the destination, not the stops.
     insights.save_trip(orig, dest, route)
-    return jsonify(build_reply(orig, dest, route, data, unit))
+    reply = build_reply(orig, dest, route, data, unit, stops)
+
+    # F9: post the trip to the team's Webex room. send_trip_summary never raises,
+    # but this second safety net makes sure a Webex bug can never break directions.
+    try:
+        webex_api.send_trip_summary(reply["summary"])
+    except Exception as error:
+        log.warning("Webex summary failed: %s", type(error).__name__)
+
+    return jsonify(reply)
+
+
+@app.get("/api/map")
+def route_map():
+    """Return a picture of the route (F7, owner: Justine).
+
+    Query string: orig, dest, and optionally stops, routeType and avoids (repeat
+    stops and avoids for each value), with the same rules as POST /api/directions.
+    The page shows it as <img src="/api/map?orig=...&dest=...">.
+
+    The route is asked for first, then MapQuest draws that exact route, zoomed so
+    the whole path fits. Both calls happen on the server, so the API key never
+    reaches the browser.
+    """
+    orig = request.args.get("orig", "").strip()
+    dest = request.args.get("dest", "").strip()
+    if not orig or not dest:
+        return error_reply(611, STATUS_MESSAGES[611], 400)
+
+    # Same stops as the directions (F6), so the map draws the same route.
+    stops, stops_problem = read_stops({"stops": request.args.getlist("stops")})
+    if stops_problem:
+        return error_reply(None, stops_problem, 400)
+
+    options = {"routeType": request.args.get("routeType"), "avoids": request.args.getlist("avoids")}
+    _unit, route_type, avoids = read_options(options)
+    try:
+        status, json_data, _url = get_route(orig, dest, "k", route_type, avoids, stops)
+        route = json_data.get("route", {}) if status == 0 else {}
+        if "sessionId" not in route or "boundingBox" not in route:
+            return error_reply(status, "MapQuest could not find this route for the map.", 502)
+        ok, image, content_type = get_map(route["sessionId"], route["boundingBox"])
+    except requests.exceptions.RequestException:
+        return error_reply(None, "Could not reach MapQuest for the map.", 502)
+    if not ok:
+        return error_reply(None, "MapQuest could not draw a map for this route.", 502)
+
+    return Response(image, content_type=content_type)
 
 
 @app.get("/api/history")
@@ -111,7 +174,25 @@ def read_options(data):
     return unit, route_type, avoids
 
 
-def build_reply(orig, dest, route, data, unit):
+def read_stops(data):
+    """Return (stops, problem) for the optional "stops" list (F6).
+
+    Blank stops are dropped, so an empty "Add stop" box is simply ignored.
+    problem is None when the stops are fine, or a message for a 400 reply.
+    """
+    stops = data.get("stops")
+    if stops is None:
+        return [], None
+    if not isinstance(stops, list):
+        return [], "Stops must be sent as a list of places."
+    cleaned = [str(stop).strip() for stop in stops if stop is not None]
+    cleaned = [stop for stop in cleaned if stop]
+    if len(cleaned) > MAX_STOPS:
+        return [], f"You can add up to {MAX_STOPS} stops. Please remove one."
+    return cleaned, None
+
+
+def build_reply(orig, dest, route, data, unit, stops=None):
     """Turn MapQuest's big JSON into the small JSON our page needs."""
     # MapQuest already returns distances in the unit we asked for.
     unit_label = "km" if unit == "k" else "mi"
@@ -127,6 +208,7 @@ def build_reply(orig, dest, route, data, unit):
         "ok": True,
         "summary": {
             "from": orig,
+            "stops": list(stops or []),
             "to": dest,
             "duration": route["formattedTime"],
             "distance": distance,
@@ -136,13 +218,18 @@ def build_reply(orig, dest, route, data, unit):
             "arrival": insights.arrival_time(route),
         },
         "warnings": insights.road_warnings(route),
+        # A trip with stops has one leg per part (start > stop 1 > ... > destination),
+        # so the steps of every leg are joined into one numbered list.
         "steps": [
             {
                 "n": i,
                 "narrative": m["narrative"],
                 "distance": round(m["distance"], 2),
             }
-            for i, m in enumerate(route["legs"][0]["maneuvers"], start=1)
+            for i, m in enumerate(
+                (m for leg in route.get("legs", []) for m in leg.get("maneuvers", [])),
+                start=1,
+            )
         ],
     }
 
