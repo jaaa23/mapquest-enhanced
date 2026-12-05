@@ -18,6 +18,9 @@ enhancements.
 | F2 | API options (km/miles, route type, avoid tolls/highways) and the Flask backend | Jarrel | `mapquest_api.py`, `app.py` | Done (PR #2) |
 | F3 | Page layout and styling | Justine | `templates/index.html`, `static/css/style.css` | Done (PR #5) |
 | F4 | Trip insights (warnings, arrival time, fuel cost, history file) and results display | Angelo | `insights.py`, `static/js/results.js` | Done (commit 696b40b) |
+| F6 | Multiple stops: up to 3 stops between the start and the destination | Miguel | `static/js/form.js`, `app.py`, `mapquest_api.py` | Done (PR #21) |
+| F7 | Route map: the route drawn as a MapQuest static map image in the results | Justine | `mapquest_api.py`, `app.py`, `static/js/results.js` | Done (PR #19) |
+| F9 | Webex trip summary: posts every successful route to the team's Webex room | Jarrel | `webex_api.py`, `app.py` | Done (PR #20) |
 
 ## Progress so far
 
@@ -52,6 +55,26 @@ enhancements.
   - Automated tests cover route warnings, arrival and fuel calculations, history persistence,
     mile-to-kilometer fuel conversion, and the directions/history endpoints.
 
+- **F6, multiple stops (PR #21):**
+  - "+ Add stop" adds up to 3 stop boxes between the start and the destination; each has a
+    remove (x) button. Filled-in stops are sent in order as `stops`, blank ones are left out.
+  - Each stop goes to MapQuest as an extra `to`, and the steps of every leg are shown as one list.
+  - The summary reads "From Manila via Makati to Pasig". History still saves only the start
+    and the destination.
+
+- **F7, route map (PR #19):**
+  - The results show the route as a map image from `GET /api/map`. The server asks MapQuest
+    for the route and then for a static map of that exact route, zoomed to fit the whole path,
+    so the API key never reaches the browser.
+  - The map follows the route type, avoid options and stops, so it matches the directions.
+    If the map fails, it stays hidden and the directions still show.
+
+- **F9, Webex trip summary (PR #20):**
+  - After every successful route the server posts a short summary (route with stops, distance,
+    time, arrival, fuel) to the team's Webex room. See [Webex trip summary (F9)](#webex-trip-summary-f9).
+  - It is optional: without `WEBEX_TOKEN` and `WEBEX_ROOM_ID` nothing is posted, and a Webex
+    problem never breaks the directions.
+
 **Next (Project Activity 4):** add the backlog features in [`BACKLOG.md`](BACKLOG.md). The
 GitHub Actions pipeline (F5) is described in [CI/CD pipeline](#cicd-pipeline).
 
@@ -71,6 +94,8 @@ GitHub Actions pipeline (F5) is described in [CI/CD pipeline](#cicd-pipeline).
    MAPQUEST_KEY=your_key_here
    ```
    `.env` is in `.gitignore`, so the key never goes to GitHub or to the browser.
+5. Optional: fill in `WEBEX_TOKEN` and `WEBEX_ROOM_ID` too, to post trip summaries to
+   Webex (see [Webex trip summary (F9)](#webex-trip-summary-f9)).
 
 ## Run
 
@@ -82,11 +107,52 @@ Open <http://localhost:5000>. Press **Ctrl+C** in the terminal to stop.
 While `app.py` runs in debug mode, saving a Python file restarts it automatically;
 for HTML/CSS/JS changes just refresh the browser (Ctrl+F5 if the old version sticks).
 
+## Webex trip summary (F9)
+
+After every **successful** route, the server posts a short summary to the team's Webex room:
+
+```
+**Trip summary** · Manila → Pasig
+Distance: 12.3 km · Time: 00:35:10 · Arrive: 03:45 PM
+Fuel: 1.03 L (₱66.95)
+```
+
+A trip with stops (F6) lists them in order on the first line: `Manila → Makati → Pasig`.
+Arrival and fuel are left out when they are not known. Errors (bad location, missing
+location, no internet) are never posted.
+
+**Set it up:**
+
+1. Create a bot at <https://developer.webex.com/my-apps> (Create a New App → Create a Bot)
+   and copy its **bot access token**. It is shown only once.
+2. In the Webex app, open the team space and add the bot by its username
+   (`something@webex.bot`): People → Add people.
+3. Get the room ID. The bot only sees spaces it was added to:
+   ```bash
+   curl -H "Authorization: Bearer YOUR_BOT_TOKEN" https://webexapis.com/v1/rooms
+   ```
+   Copy the `id` of the space with the right `title`.
+4. Add both to `.env` (never to `.env.example` or the code):
+   ```
+   WEBEX_TOKEN=your_bot_token
+   WEBEX_ROOM_ID=your_room_id
+   ```
+5. Restart `py app.py` and get directions. The summary appears in the space.
+
+**When it is not set up:** if `WEBEX_TOKEN` or `WEBEX_ROOM_ID` is empty, nothing is posted
+and no request is made. The directions work exactly as before. This is what happens in CI.
+If Webex is slow or down, the summary is skipped after at most 5 seconds and a warning is
+logged in the terminal (without the token). The page still gets its directions.
+
+**Known limitation:** the locations are posted as typed, so characters such as `*` or `_` in
+a location name may change the Markdown formatting in Webex.
+
 ## Tests
 
 Run the automated API and insight tests from the repository root (the tests import
-`app.py` from there). They mock the MapQuest call and use a temporary history file, so
-they need no API key, no internet and no `.env`:
+`app.py` from there). They mock the MapQuest and Webex calls and use a temporary history
+file, so they need no API key, no internet and no `.env`, and they never post to the real
+Webex room:
 
 ```bash
 py -m unittest discover -s tests -v        # Windows
@@ -101,7 +167,10 @@ node --check static/js/history.js
 node --check static/js/results.js
 ```
 
-The checks cover valid and invalid fuel inputs, both MapQuest duration fields, road-warning
+The checks cover multiple stops (order in the URL, blank stops dropped, the 3-stop limit,
+steps from every leg, history without stops), the route map (the image reply, the same route
+with its options and stops, error replies, the API key never reaching the browser), the Webex
+summary (sent only after a successful route, with its stops), valid and invalid fuel inputs, both MapQuest duration fields, road-warning
 flags, newest-first history and CSV headers, route option unit conversion, successful history
 saving, and invalid-route errors. For the live demo, also test one route with fuel inputs filled
 in, one route with fuel inputs blank, a route with road warnings if available, an invalid place,
@@ -119,8 +188,8 @@ The single job, `test`, runs on Ubuntu with Python 3.11 and Node 20 and checks:
 2. **Unit tests**: `python -m unittest discover -s tests -v` from the repository root.
 3. **JavaScript syntax**: `node --check` on every file in `static/js/`.
 
-The tests mock the MapQuest call, so the pipeline needs **no API key, no secrets and no
-internet**.
+The tests mock the MapQuest and Webex calls, so the pipeline needs **no API key, no secrets
+and no internet**.
 
 **Merging into `main`** is blocked until the `test` check passes **and** one teammate approves
 the pull request.
@@ -150,10 +219,11 @@ without any error, so check that the route starts and ends where you expect.
 
 | File | What it does |
 |------|--------------|
-| `app.py` | Flask server: serves the page and the two JSON endpoints below. |
+| `app.py` | Flask server: serves the page and the endpoints below. |
 | `mapquest_api.py` | Builds the request URLs and calls MapQuest (directions and the route map image). No output. |
 | `insights.py` | Extra info from the route: warnings, arrival time, fuel cost, trip history. |
-| `config.py` | Loads the API key from `.env` and constants. |
+| `webex_api.py` | Formats the trip summary and posts it to the team's Webex room (F9). Never raises. |
+| `config.py` | Loads the API key and the optional Webex settings from `.env`, and constants. |
 | `templates/index.html` | The page structure. |
 | `static/css/style.css` | The page styling. |
 | `static/js/form.js` | Reads and checks the form, calls `/api/directions`. |
@@ -167,9 +237,13 @@ Keep these formats the same, or agree on a change with the whole team first.
 
 **`POST /api/directions`** – request body:
 ```json
-{"orig": "Washington, D.C.", "dest": "Baltimore, Md",
+{"orig": "Manila", "dest": "Pasig", "stops": ["Makati"],
  "unit": "k", "routeType": "fastest", "avoids": ["Toll Road"], "kmPerLiter": "12", "fuelPrice": "65"}
 ```
+`stops` (optional, F6): up to 3 places to pass through between `orig` and `dest`, in order.
+Each one is sent to MapQuest as an extra `to`, before the destination. Blank stops are
+dropped. More than 3 stops, or `stops` that is not a list, returns HTTP 400 with
+`"status": null` and a message. Trip history still saves only `orig` and `dest`.
 `unit`: `k` or `m`. `routeType`: `fastest`, `shortest`, `pedestrian`, `bicycle`.
 `avoids`: any of `Toll Road`, `Limited Access`.
 The server replaces a missing or unknown `unit` with `k` and `routeType` with `fastest`,
@@ -178,12 +252,14 @@ and drops any other `avoids` values.
 Success reply:
 ```json
 {"ok": true,
- "summary": {"from": "...", "to": "...", "duration": "00:49:29", "distance": 61.32,
+ "summary": {"from": "...", "stops": ["..."], "to": "...", "duration": "00:49:29", "distance": 61.32,
              "unit": "km", "fuelLiters": 5.11, "fuelCost": 332.15, "arrival": "03:45 PM"},
  "warnings": ["Toll roads", "Bridges"],
  "steps": [{"n": 1, "narrative": "Start out going north on ...", "distance": 1.28}]}
 ```
-`fuelLiters`, `fuelCost` and `arrival` may be `null`. MapQuest no longer returns
+`stops` is the cleaned list that was sent (`[]` when there are none). With stops, MapQuest
+returns one leg per part of the trip, and `steps` joins the steps of every leg into one
+numbered list. `fuelLiters`, `fuelCost` and `arrival` may be `null`. MapQuest no longer returns
 `fuelUsed`, so fuel is estimated as distance in km ÷ the car's km per liter.
 
 Error reply (HTTP 400 or 502):
@@ -191,15 +267,17 @@ Error reply (HTTP 400 or 502):
 {"ok": false, "status": 402, "message": "We couldn't find a route. ..."}
 ```
 
-**`GET /api/map?orig=...&dest=...&routeType=...&avoids=...`** – the route drawn as a map
-image (F7). The page uses it as an `<img src>`. `routeType` and `avoids` are optional, with
-the same values as above (repeat `avoids` for each one). Flask first asks for the route,
+**`GET /api/map?orig=...&dest=...&stops=...&routeType=...&avoids=...`** – the route drawn as
+a map image (F7). The page uses it as an `<img src>`. `stops`, `routeType` and `avoids` are
+optional, with the same rules as above (repeat `stops` and `avoids` for each one, stops in
+order). Flask first asks for the route,
 then asks the MapQuest Static Map API to draw that exact route, zoomed so the whole path
 fits. Both calls happen on the server, so the API key never reaches the browser.
 
 Success reply: the image itself (HTTP 200, `image/jpeg`).
 
-Error replies (JSON): HTTP 400 when `orig` or `dest` is missing, HTTP 502 when MapQuest
+Error replies (JSON): HTTP 400 when `orig` or `dest` is missing or there are more than
+3 stops, HTTP 502 when MapQuest
 can't be reached, finds no route, or doesn't send an image:
 ```json
 {"ok": false, "status": null, "message": "MapQuest could not draw a map for this route."}
@@ -226,7 +304,9 @@ Error reply (HTTP 500), for example when `trip_history.csv` is open in another p
 The JavaScript looks these up, so keep them in `index.html` even when restyling:
 `route-form`, `orig`, `dest`, `unit`, `route-type`, `avoid-tolls`, `avoid-highways`,
 `km-per-liter`, `fuel-price`, `submit-btn`, `error-box`, `results`, `summary`, `warnings`,
-`steps`, `history`, `clear-history-btn`, `map-box`, `route-map`.
+`steps`, `history`, `clear-history-btn`, `stops-list`, `add-stop-btn`, `map-box`, `route-map`.
+The stop boxes are made by `form.js`: their ids are `stop-1` to `stop-3` and they have the
+`stop-input` class.
 `form.js` also looks up the `.results-column` class (to scroll back to the results), so keep it too.
 
 ## Shared CSS classes

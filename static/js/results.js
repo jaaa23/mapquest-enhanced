@@ -11,7 +11,10 @@ function showResults(data) {
   const s = data.summary;
   const summary = document.getElementById("summary");
   summary.replaceChildren();
-  addLine(summary, `From ${s.from} to ${s.to}`);
+  // Trips with stops (F6) read "From Manila via Makati to Pasig".
+  const stops = Array.isArray(s.stops) ? s.stops : [];
+  const via = stops.length > 0 ? ` via ${stops.join(", ")}` : "";
+  addLine(summary, `From ${s.from}${via} to ${s.to}`);
 
   const stats = document.createElement("div");
   stats.className = "stats";
@@ -44,20 +47,21 @@ function showResults(data) {
     row.insertCell().textContent = `${step.distance} ${s.unit}`;
   });
 
-  showMap(s.from, s.to);
+  showMap(s.from, s.to, stops);
   document.getElementById("results").hidden = false;
 }
 
 // Route map (F7, owner: Justine).
 // The image comes from our own server (GET /api/map), which asks MapQuest for it,
 // so the API key never reaches the browser. The route type and avoid options are
-// sent too, so the map shows the same route as the directions.
+// sent too, and the stops (F6) in order, so the map shows the same route as the directions.
 // The map stays hidden until the image has loaded, and stays hidden if it fails:
 // the directions still work without it.
-function showMap(orig, dest) {
+function showMap(orig, dest, stops = []) {
   const box = document.getElementById("map-box");
   const img = document.getElementById("route-map");
   const params = new URLSearchParams({ orig, dest });
+  stops.forEach((stop) => params.append("stops", stop));
   params.append("routeType", document.getElementById("route-type").value);
   ["avoid-tolls", "avoid-highways"].forEach((id) => {
     const checkbox = document.getElementById(id);

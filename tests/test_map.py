@@ -59,7 +59,21 @@ class MapEndpointTests(unittest.TestCase):
         query = "?orig=Manila&dest=Pasig&routeType=shortest&avoids=Toll+Road&avoids=Ferry"
         _response, route, _image = self.get_map(query)
 
-        route.assert_called_once_with("Manila", "Pasig", "k", "shortest", ["Toll Road"])
+        route.assert_called_once_with("Manila", "Pasig", "k", "shortest", ["Toll Road"], [])
+
+    def test_stops_are_passed_on_in_order_and_blank_ones_dropped(self):
+        query = "?orig=Manila&dest=Pasig&stops=Makati&stops=+&stops=Taguig"
+        response, route, _image = self.get_map(query)
+
+        self.assertEqual(response.status_code, 200)
+        route.assert_called_once_with("Manila", "Pasig", "k", "fastest", [], ["Makati", "Taguig"])
+
+    def test_too_many_stops_returns_400_without_calling_mapquest(self):
+        response, route, image = self.get_map("?orig=Manila&dest=Pasig" + "&stops=A" * 4)
+
+        self.assertEqual(response.status_code, 400)
+        route.assert_not_called()
+        image.assert_not_called()
 
     def test_missing_location_returns_400_without_calling_mapquest(self):
         for query in ("", "?orig=Manila", "?dest=Pasig", "?orig=%20&dest=Pasig"):
