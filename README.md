@@ -20,6 +20,7 @@ enhancements.
 | F4 | Trip insights (warnings, arrival time, fuel cost, history file) and results display | Angelo | `insights.py`, `static/js/results.js` | Done (commit 696b40b) |
 | F6 | Multiple stops: up to 3 stops between the start and the destination | Miguel | `static/js/form.js`, `app.py`, `mapquest_api.py` | Done (PR #21) |
 | F7 | Route map: the route drawn as a MapQuest static map image in the results | Justine | `mapquest_api.py`, `app.py`, `static/js/results.js` | Done (PR #19) |
+| F8 | Automated tests for the error paths and route options: missing location (611), network failure (502), option fallbacks, request URL parameters | Angelo | `tests/test_app.py`, `tests/test_mapquest_api.py` | Done (PR #22) |
 | F9 | Webex trip summary: posts every successful route to the team's Webex room | Jarrel | `webex_api.py`, `app.py` | Done (PR #20) |
 
 ## Progress so far
@@ -170,11 +171,12 @@ node --check static/js/results.js
 The checks cover multiple stops (order in the URL, blank stops dropped, the 3-stop limit,
 steps from every leg, history without stops), the route map (the image reply, the same route
 with its options and stops, error replies, the API key never reaching the browser), the Webex
-summary (sent only after a successful route, with its stops), valid and invalid fuel inputs, both MapQuest duration fields, road-warning
-flags, newest-first history and CSV headers, route option unit conversion, successful history
-saving, and invalid-route errors. For the live demo, also test one route with fuel inputs filled
-in, one route with fuel inputs blank, a route with road warnings if available, an invalid place,
-and selecting a recent trip to run it again.
+summary (sent only after a successful route, with its stops), valid and invalid fuel inputs,
+both MapQuest duration fields, road-warning flags, newest-first history and CSV headers, route
+option unit conversion, defaults and URL parameters, successful history saving, invalid-route
+and missing-location errors, and network failures. For the live demo, also test one route with
+fuel inputs filled in, one route with fuel inputs blank, a route with road warnings if available,
+an invalid place, and selecting a recent trip to run it again.
 
 ## CI/CD pipeline
 

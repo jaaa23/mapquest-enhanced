@@ -65,6 +65,48 @@ class DirectionsEndpointTests(unittest.TestCase):
         self.assertFalse(response.get_json()["ok"])
         self.assertEqual(self.client.get("/api/history").get_json()["trips"], [])
 
+    def test_missing_location_returns_clear_611_error_without_calling_mapquest(self):
+        requests = (
+            {"orig": "", "dest": "Pasig"},
+            {"orig": "Manila"},
+        )
+
+        for request_data in requests:
+            with self.subTest(request_data=request_data):
+                with patch.object(app, "get_route") as get_route:
+                    response = self.client.post("/api/directions", json=request_data)
+
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.get_json()["status"], 611)
+                self.assertIn(
+                    "starting location and a destination",
+                    response.get_json()["message"],
+                )
+                get_route.assert_not_called()
+
+    def test_network_error_returns_502(self):
+        with patch.object(
+            app,
+            "get_route",
+            side_effect=app.requests.exceptions.ConnectionError("offline"),
+        ):
+            response = self.client.post("/api/directions", json={
+                "orig": "Manila",
+                "dest": "Pasig",
+            })
+
+        self.assertEqual(response.status_code, 502)
+        self.assertIn("Could not reach MapQuest", response.get_json()["message"])
+
+    def test_read_options_uses_defaults_and_drops_unknown_avoids(self):
+        options = app.read_options({
+            "unit": "invalid",
+            "routeType": "invalid",
+            "avoids": ["Toll Road", "Unpaved Road", "Limited Access"],
+        })
+
+        self.assertEqual(options, ("k", "fastest", ["Toll Road", "Limited Access"]))
+
     def test_delete_history_clears_saved_trips(self):
         insights.save_trip("Manila", "Pasig", {"distance": 10, "formattedTime": "00:30:00"})
 
