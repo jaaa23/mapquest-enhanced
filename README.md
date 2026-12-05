@@ -18,6 +18,7 @@ enhancements.
 | F2 | API options (km/miles, route type, avoid tolls/highways) and the Flask backend | Jarrel | `mapquest_api.py`, `app.py` | Done (PR #2) |
 | F3 | Page layout and styling | Justine | `templates/index.html`, `static/css/style.css` | Done (PR #5) |
 | F4 | Trip insights (warnings, arrival time, fuel cost, history file) and results display | Angelo | `insights.py`, `static/js/results.js` | Done (commit 696b40b) |
+| F9 | Webex trip summary: posts every successful route to the team's Webex room | Jarrel | `webex_api.py`, `app.py` | Done (PR #20) |
 
 ## Progress so far
 
@@ -71,6 +72,8 @@ GitHub Actions pipeline (F5) is described in [CI/CD pipeline](#cicd-pipeline).
    MAPQUEST_KEY=your_key_here
    ```
    `.env` is in `.gitignore`, so the key never goes to GitHub or to the browser.
+5. Optional: fill in `WEBEX_TOKEN` and `WEBEX_ROOM_ID` too, to post trip summaries to
+   Webex (see [Webex trip summary (F9)](#webex-trip-summary-f9)).
 
 ## Run
 
@@ -82,11 +85,51 @@ Open <http://localhost:5000>. Press **Ctrl+C** in the terminal to stop.
 While `app.py` runs in debug mode, saving a Python file restarts it automatically;
 for HTML/CSS/JS changes just refresh the browser (Ctrl+F5 if the old version sticks).
 
+## Webex trip summary (F9)
+
+After every **successful** route, the server posts a short summary to the team's Webex room:
+
+```
+**Trip summary** · Manila → Pasig
+Distance: 12.3 km · Time: 00:35:10 · Arrive: 03:45 PM
+Fuel: 1.03 L (₱66.95)
+```
+
+Arrival and fuel are left out when they are not known. Errors (bad location, missing
+location, no internet) are never posted.
+
+**Set it up:**
+
+1. Create a bot at <https://developer.webex.com/my-apps> (Create a New App → Create a Bot)
+   and copy its **bot access token**. It is shown only once.
+2. In the Webex app, open the team space and add the bot by its username
+   (`something@webex.bot`): People → Add people.
+3. Get the room ID. The bot only sees spaces it was added to:
+   ```bash
+   curl -H "Authorization: Bearer YOUR_BOT_TOKEN" https://webexapis.com/v1/rooms
+   ```
+   Copy the `id` of the space with the right `title`.
+4. Add both to `.env` (never to `.env.example` or the code):
+   ```
+   WEBEX_TOKEN=your_bot_token
+   WEBEX_ROOM_ID=your_room_id
+   ```
+5. Restart `py app.py` and get directions. The summary appears in the space.
+
+**When it is not set up:** if `WEBEX_TOKEN` or `WEBEX_ROOM_ID` is empty, nothing is posted
+and no request is made. The directions work exactly as before. This is what happens in CI.
+If Webex is slow or down, the summary is skipped after at most 5 seconds and a warning is
+logged in the terminal (without the token). The page still gets its directions.
+
+**Known limitation:** the locations are posted as typed, so characters such as `*` or `_` in
+a location name may change the Markdown formatting in Webex.
+
 ## Tests
 
 Run the automated API and insight tests from the repository root (the tests import
-`app.py` from there). They mock the MapQuest call and use a temporary history file, so
-they need no API key, no internet and no `.env`:
+`app.py` from there). They mock the MapQuest and Webex calls and use a temporary history
+file, so they need no API key, no internet and no `.env`, and they never post to the real
+Webex room:
 
 ```bash
 py -m unittest discover -s tests -v        # Windows
@@ -120,8 +163,8 @@ The single job, `test`, runs on Ubuntu with Python 3.11 and Node 20 and checks:
 2. **Unit tests**: `python -m unittest discover -s tests -v` from the repository root.
 3. **JavaScript syntax**: `node --check` on every file in `static/js/`.
 
-The tests mock the MapQuest call, so the pipeline needs **no API key, no secrets and no
-internet**.
+The tests mock the MapQuest and Webex calls, so the pipeline needs **no API key, no secrets
+and no internet**.
 
 **Merging into `main`** is blocked until the `test` check passes **and** one teammate approves
 the pull request.
@@ -154,7 +197,8 @@ without any error, so check that the route starts and ends where you expect.
 | `app.py` | Flask server: serves the page and the two JSON endpoints below. |
 | `mapquest_api.py` | Builds the request URL and calls MapQuest. No output. |
 | `insights.py` | Extra info from the route: warnings, arrival time, fuel cost, trip history. |
-| `config.py` | Loads the API key from `.env` and constants. |
+| `webex_api.py` | Formats the trip summary and posts it to the team's Webex room (F9). Never raises. |
+| `config.py` | Loads the API key and the optional Webex settings from `.env`, and constants. |
 | `templates/index.html` | The page structure. |
 | `static/css/style.css` | The page styling. |
 | `static/js/form.js` | Reads and checks the form, calls `/api/directions`. |

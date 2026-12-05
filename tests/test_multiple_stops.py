@@ -7,7 +7,7 @@ import os
 import tempfile
 import unittest
 import urllib.parse
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import app
 import insights
@@ -44,6 +44,11 @@ class BuildUrlStopsTests(unittest.TestCase):
 
 class DirectionsStopsTests(unittest.TestCase):
     def setUp(self):
+        # Never post to the real Webex room (F9), even if .env holds a real token.
+        webex_patch = patch.object(app.webex_api, "send_trip_summary", MagicMock(return_value=False))
+        webex_patch.start()
+        self.addCleanup(webex_patch.stop)
+
         app.app.config.update(TESTING=True)
         self.client = app.app.test_client()
         self.history_directory = tempfile.TemporaryDirectory()
