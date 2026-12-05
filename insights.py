@@ -48,7 +48,7 @@ def fuel_liters(distance_km, km_per_liter):
     efficiency = _positive_number(km_per_liter)
     if distance is None or efficiency is None:
         return None
-    return round(distance / efficiency, 2)
+    return round(distance * efficiency, 2)
 
 
 def fuel_cost(distance_km, km_per_liter, price_per_liter):
