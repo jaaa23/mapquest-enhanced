@@ -24,22 +24,20 @@ def format_trip_message(summary):
     """Turn the "summary" part of the directions reply into a Markdown message.
 
     Args:
-        summary (dict): {"from", "to", "distance", "unit", "duration",
-                         "arrival", "fuelLiters", "fuelCost"}, and maybe "stops".
+        summary (dict): {"from", "stops", "to", "distance", "unit", "duration",
+                         "arrival", "fuelLiters", "fuelCost"}.
+                         stops is the list of place names from app.read_stops
+                         (F6), in order; it may be empty or missing.
                          arrival, fuelLiters and fuelCost may be None.
 
     Returns:
         str: for example
-            **Trip summary** · Manila → Pasig
+            **Trip summary** · Manila → Makati → Pasig
             Distance: 12.3 km · Time: 00:35:10 · Arrive: 03:45 PM
             Fuel: 1.03 L (₱66.95)
     """
-    lines = [f"**Trip summary** · {summary['from']} → {summary['to']}"]
-
-    # TODO(F6): check this once multiple stops is merged (a stop may not be a plain string).
-    stops = summary.get("stops")
-    if isinstance(stops, list) and stops:
-        lines.append("Via: " + " → ".join(str(stop) for stop in stops))
+    places = [summary["from"], *(summary.get("stops") or []), summary["to"]]
+    lines = ["**Trip summary** · " + " → ".join(places)]
 
     details = f"Distance: {summary['distance']} {summary['unit']} · Time: {summary['duration']}"
     if summary.get("arrival") is not None:

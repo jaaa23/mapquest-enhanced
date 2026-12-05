@@ -47,13 +47,32 @@ class WebexDirectionsTests(unittest.TestCase):
         self.addCleanup(self.history_patch.stop)
         self.addCleanup(self.history_directory.cleanup)
 
-    def post_directions(self, orig="Manila", dest="Pasig", status=0):
+    def post_directions(self, orig="Manila", dest="Pasig", status=0, stops=None):
         """Post the form with get_route mocked to return the given MapQuest status."""
         json_data = {"route": ROUTE} if status == 0 else {}
+        form = {"orig": orig, "dest": dest, "unit": "k", "kmPerLiter": "12", "fuelPrice": "65"}
+        if stops is not None:
+            form["stops"] = stops
         with patch.object(app, "get_route", return_value=(status, json_data, "")):
-            return self.client.post("/api/directions", json={
-                "orig": orig, "dest": dest, "unit": "k", "kmPerLiter": "12", "fuelPrice": "65",
-            })
+            return self.client.post("/api/directions", json=form)
+
+    def test_trip_with_stops_sends_the_stops_in_the_summary(self):
+        response = self.post_directions(stops=["  Makati ", "", "Taguig"])
+
+        self.assertEqual(response.status_code, 200)
+        self.send_summary.assert_called_once()
+        summary = self.send_summary.call_args.args[0]
+        # The cleaned stops from read_stops, the same ones the page gets.
+        self.assertEqual(summary["stops"], ["Makati", "Taguig"])
+        self.assertEqual(summary, response.get_json()["summary"])
+        self.assertEqual(webex_api.format_trip_message(summary).splitlines()[0],
+                         "**Trip summary** · Manila → Makati → Taguig → Pasig")
+
+    def test_too_many_stops_does_not_send_a_summary(self):
+        response = self.post_directions(stops=["A", "B", "C", "D"])
+
+        self.assertEqual(response.status_code, 400)
+        self.send_summary.assert_not_called()
 
     def test_successful_route_sends_the_summary_once(self):
         response = self.post_directions()
@@ -173,13 +192,16 @@ class FormatTripMessageTests(unittest.TestCase):
         self.assertIn("Fuel: 1.03 L", message)
         self.assertNotIn("₱", message)
 
-    def test_stops_add_a_via_line(self):
+    def test_stops_appear_in_order_between_start_and_destination(self):
         message = webex_api.format_trip_message(dict(SUMMARY, stops=["Makati", "Taguig"]))
 
-        self.assertIn("\nVia: Makati → Taguig\n", message)
+        self.assertEqual(message.splitlines()[0],
+                         "**Trip summary** · Manila → Makati → Taguig → Pasig")
 
-    def test_empty_stops_add_no_via_line(self):
-        self.assertNotIn("Via", webex_api.format_trip_message(dict(SUMMARY, stops=[])))
+    def test_empty_or_missing_stops_give_a_direct_route(self):
+        for summary in (dict(SUMMARY, stops=[]), SUMMARY):
+            first_line = webex_api.format_trip_message(summary).splitlines()[0]
+            self.assertEqual(first_line, "**Trip summary** · Manila → Pasig")
 
 
 if __name__ == "__main__":

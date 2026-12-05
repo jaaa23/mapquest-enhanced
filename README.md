@@ -144,7 +144,8 @@ node --check static/js/history.js
 node --check static/js/results.js
 ```
 
-The checks cover valid and invalid fuel inputs, both MapQuest duration fields, road-warning
+The checks cover multiple stops (order in the URL, blank stops dropped, the 3-stop limit,
+steps from every leg, history without stops), valid and invalid fuel inputs, both MapQuest duration fields, road-warning
 flags, newest-first history and CSV headers, route option unit conversion, successful history
 saving, and invalid-route errors. For the live demo, also test one route with fuel inputs filled
 in, one route with fuel inputs blank, a route with road warnings if available, an invalid place,
@@ -211,9 +212,13 @@ Keep these formats the same, or agree on a change with the whole team first.
 
 **`POST /api/directions`** – request body:
 ```json
-{"orig": "Washington, D.C.", "dest": "Baltimore, Md",
+{"orig": "Manila", "dest": "Pasig", "stops": ["Makati"],
  "unit": "k", "routeType": "fastest", "avoids": ["Toll Road"], "kmPerLiter": "12", "fuelPrice": "65"}
 ```
+`stops` (optional, F6): up to 3 places to pass through between `orig` and `dest`, in order.
+Each one is sent to MapQuest as an extra `to`, before the destination. Blank stops are
+dropped. More than 3 stops, or `stops` that is not a list, returns HTTP 400 with
+`"status": null` and a message. Trip history still saves only `orig` and `dest`.
 `unit`: `k` or `m`. `routeType`: `fastest`, `shortest`, `pedestrian`, `bicycle`.
 `avoids`: any of `Toll Road`, `Limited Access`.
 The server replaces a missing or unknown `unit` with `k` and `routeType` with `fastest`,
@@ -222,12 +227,14 @@ and drops any other `avoids` values.
 Success reply:
 ```json
 {"ok": true,
- "summary": {"from": "...", "to": "...", "duration": "00:49:29", "distance": 61.32,
+ "summary": {"from": "...", "stops": ["..."], "to": "...", "duration": "00:49:29", "distance": 61.32,
              "unit": "km", "fuelLiters": 5.11, "fuelCost": 332.15, "arrival": "03:45 PM"},
  "warnings": ["Toll roads", "Bridges"],
  "steps": [{"n": 1, "narrative": "Start out going north on ...", "distance": 1.28}]}
 ```
-`fuelLiters`, `fuelCost` and `arrival` may be `null`. MapQuest no longer returns
+`stops` is the cleaned list that was sent (`[]` when there are none). With stops, MapQuest
+returns one leg per part of the trip, and `steps` joins the steps of every leg into one
+numbered list. `fuelLiters`, `fuelCost` and `arrival` may be `null`. MapQuest no longer returns
 `fuelUsed`, so fuel is estimated as distance in km ÷ the car's km per liter.
 
 Error reply (HTTP 400 or 502):
@@ -255,7 +262,9 @@ Error reply (HTTP 500), for example when `trip_history.csv` is open in another p
 The JavaScript looks these up, so keep them in `index.html` even when restyling:
 `route-form`, `orig`, `dest`, `unit`, `route-type`, `avoid-tolls`, `avoid-highways`,
 `km-per-liter`, `fuel-price`, `submit-btn`, `error-box`, `results`, `summary`, `warnings`,
-`steps`, `history`, `clear-history-btn`.
+`steps`, `history`, `clear-history-btn`, `stops-list`, `add-stop-btn`.
+The stop boxes are made by `form.js`: their ids are `stop-1` to `stop-3` and they have the
+`stop-input` class.
 `form.js` also looks up the `.results-column` class (to scroll back to the results), so keep it too.
 
 ## Shared CSS classes
