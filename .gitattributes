@@ -1,0 +1,3 @@
+# Keep line endings consistent (TKT-501): LF in the repository,
+# the normal line ending for each computer on checkout.
+* text=auto
