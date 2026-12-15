@@ -235,9 +235,10 @@ Node.js installed on its computer, so their versions can differ from GitHub Acti
 1. Install **Java 21** (Eclipse Temurin JDK 21). Current Jenkins LTS versions need Java 21 or 25.
 2. Install **Jenkins LTS** with the Windows installer. Keep port 8080 and let it run as a service.
 3. Open <http://localhost:8080>, paste the password from
-   `C:\ProgramData\Jenkins\.jenkins\secrets\initialAdminPassword`, choose
+   `C:\WINDOWS\system32\config\systemprofile\AppData\Local\Jenkins\.jenkins\secrets\initialAdminPassword`, choose
    **Install suggested plugins** (includes Pipeline, Git and Credentials Binding) and create
-   an admin user.
+   an admin user. Jenkins runs as the LocalSystem service, so its home folder is under the
+   system profile. Open the file as administrator.
 4. Make sure **Git** and **Node.js** are installed for all users, and that **Python 3.11** is
    installed. The Jenkins service does not see programs that are only on your own user PATH.
    If the Install stage says Python was not found, add a global variable in **Manage Jenkins →
