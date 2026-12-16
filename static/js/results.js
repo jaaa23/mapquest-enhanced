@@ -7,7 +7,8 @@
   so nobody can inject HTML into the page.
 */
 
-function showResults(data) {
+// payload is the form body that got these results; the Compare button sends it again.
+function showResults(data, payload = null) {
   const s = data.summary;
   const summary = document.getElementById("summary");
   summary.replaceChildren();
@@ -48,6 +49,7 @@ function showResults(data) {
   });
 
   showMap(s.from, s.to, stops);
+  resetCompare(payload);
   document.getElementById("results").hidden = false;
 }
 
@@ -122,4 +124,75 @@ function addBadge(container, text, className) {
   badge.className = className;
   badge.textContent = text;
   container.appendChild(badge);
+}
+
+// Compare fastest vs shortest (TKT-505).
+// The button sends the trip that is on screen to POST /api/compare, which asks
+// MapQuest for both route types (nothing is saved to the history or sent to Webex).
+// The reply fills #compare-table with one column per route type.
+const compareBtn = document.getElementById("compare-btn");
+const COMPARE_TEXT = compareBtn.textContent;   // "Compare fastest vs shortest"
+let compareTrip = null;                         // form body of the trip on screen
+
+compareBtn.addEventListener("click", async () => {
+  if (!compareTrip) return;
+  const trip = compareTrip;
+  clearMessages();
+  setCompareLoading(true);
+  try {
+    const data = await requestDirections(trip, "/api/compare");
+    if (trip !== compareTrip) return;   // a new trip was planned meanwhile
+    if (data.ok) {
+      showCompare(data);
+    } else {
+      showCompareError(data.message || "Could not compare the routes. Please try again.");
+    }
+  } catch (err) {
+    if (trip === compareTrip) showCompareError(err.message);
+  } finally {
+    setCompareLoading(false);
+  }
+});
+
+// A new trip is on screen: hide the old comparison and remember the new trip.
+function resetCompare(payload) {
+  compareTrip = payload;
+  compareBtn.hidden = !payload;
+  document.getElementById("compare-rows").replaceChildren();
+  document.getElementById("compare-table").hidden = true;
+}
+
+function showCompare(data) {
+  const rows = document.getElementById("compare-rows");
+  rows.replaceChildren();
+  const fastest = data.fastest;
+  const shortest = data.shortest;
+  const liters = (r) => (r.fuelLiters === null ? "—" : `${Number(r.fuelLiters).toFixed(2)} L`);
+  const cost = (r) => (r.fuelCost === null ? "—" : `₱${Number(r.fuelCost).toFixed(2)}`);
+  [
+    ["Distance", (r) => `${r.distance} ${r.unit}`],
+    ["Duration", (r) => r.duration],
+    ["Estimated fuel", liters],
+    ["Estimated fuel cost", cost],
+  ].forEach(([label, format]) => {
+    const row = rows.insertRow();
+    row.insertCell().textContent = label;
+    row.insertCell().textContent = format(fastest);
+    row.insertCell().textContent = format(shortest);
+  });
+  document.getElementById("compare-table").hidden = false;
+}
+
+// Unlike showError, this keeps the directions on screen: only the comparison failed.
+function showCompareError(message) {
+  const box = document.getElementById("error-box");
+  box.textContent = message;
+  box.hidden = false;
+  document.getElementById("compare-table").hidden = true;
+}
+
+function setCompareLoading(isLoading) {
+  compareBtn.disabled = isLoading;
+  compareBtn.textContent = isLoading ? "Comparing..." : COMPARE_TEXT;
+  compareBtn.classList.toggle("loading", isLoading);
 }

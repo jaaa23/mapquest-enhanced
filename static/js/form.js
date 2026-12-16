@@ -54,7 +54,7 @@ form.addEventListener("submit", async (event) => {
   try {
     const data = await requestDirections(payload);
     if (data.ok) {
-      showResults(data);
+      showResults(data, payload); // payload is kept for "Compare fastest vs shortest"
       loadHistory(); // the server saved this trip, so show it under "Recent trips"
     } else {
       showError(data.message || "Something went wrong. Please try again.");
@@ -172,12 +172,13 @@ function clearFieldErrors() {
 /* ---------- Talking to the server ---------- */
 
 // Send the payload and return the parsed JSON reply.
+// url is POST /api/directions, or POST /api/compare for the Compare button (results.js).
 // Throws an Error with a friendly message if the server can't be reached
 // or doesn't send back JSON (for example after a crash in app.py).
-async function requestDirections(payload) {
+async function requestDirections(payload, url = "/api/directions") {
   let response;
   try {
-    response = await fetch("/api/directions", {
+    response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),

@@ -123,6 +123,18 @@
             <tbody id="steps"></tbody>
           </table>
         </div>
+
+        <!-- Compare fastest vs shortest (TKT-505). results.js asks POST /api/compare
+             and fills the table, which stays hidden until the reply arrives. -->
+        <p><button id="compare-btn" class="btn-add-stop" type="button">Compare fastest vs shortest</button></p>
+        <div class="table-wrap">
+          <table id="compare-table" class="steps-table" hidden>
+            <thead>
+              <tr><th></th><th>Fastest</th><th class="col-dist">Shortest</th></tr>
+            </thead>
+            <tbody id="compare-rows"></tbody>
+          </table>
+        </div>
       </section>
 
       <!-- Trip history (Miguel fills this in history.js) -->
