@@ -5,7 +5,7 @@
   Sections:
     1. Colors and fonts (change the theme here)
     2. Page, header and footer
-    3. Layout: two columns on wide screens, one column on phones
+    3. Layout: full-screen map with floating panels, stacked on small screens
     4. Cards, form fields and button
     5. Error box, trip summary, warnings and steps table
     6. Shared classes for the JavaScript: .stat, .badge, .input-error, .loading
@@ -97,29 +97,142 @@ body {
   text-align: center;
 }
 
-/* ===== 3. Layout ===== */
-.container {
-  max-width: 1200px;
-  margin: 24px auto;
-  padding: 0 24px;
+/* ===== 3. Layout (TKT-523): the map fills the page, the panels float over it ===== */
+
+/* Small screens first: the map on top, then the panels stacked under it.
+   z-index 0 keeps Leaflet's own layers below the panels. */
+.map-area { position: relative; z-index: 0; height: 55vh; }
+#map { position: absolute; inset: 0; background: #c9d1da; }
+
+/* "Light" basemap: soften the tiles only, not the route, the pins or the attribution. */
+.tiles-light { filter: grayscale(0.75) brightness(1.08) contrast(0.88); }
+
+.map-toolbar {
+  position: absolute;
+  z-index: 1000;  /* above Leaflet's layers */
+  bottom: 28px;   /* above the attribution */
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
 }
 
-/* Phones first: one column (form, then messages, results, history). */
-.layout {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 20px;
-  align-items: start;
+/* The attribution sits at the bottom center, where no panel can cover it. */
+.map-area .leaflet-bottom.leaflet-right {
+  right: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 
-.results-column { min-width: 0; }  /* lets the steps table shrink instead of overflowing */
+.map-pin {
+  background: #fff;
+  border: 1px solid #2b2e33;
+  border-radius: 50%;
+}
 
-/* Wide screens: form on the left, results on the right. */
+.panel { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.panel .card { margin-bottom: 0; }
+.panel-scroll,
+.results-column,
+#results { display: flex; flex-direction: column; gap: 12px; }
+.results-column { min-width: 0; }  /* lets long names shrink instead of overflowing */
+
+.brand-text { flex: 1; min-width: 0; }
+.panel-actions { display: flex; gap: 8px; }
+.panel-actions > button { flex: 1; }
+.segmented { display: flex; gap: 4px; }
+.tabs-card > .segmented { margin-bottom: 12px; }
+.tabs-card > .segmented > button { flex: 1; }
+
+.icon-btn svg,
+.pill-btn svg,
+.trip-path svg { width: 18px; height: 18px; vertical-align: middle; }
+.icon-btn svg,
+.pill-btn svg { fill: none; stroke: currentColor; stroke-width: 2; }
+
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 56px; margin-top: 12px; }
+.bar { flex: 1; background: var(--primary); }
+
+#history-table { list-style: none; margin: 0; padding: 0; }
+.history-row { display: block; width: 100%; font: inherit; text-align: left; }
+.trip-top,
+.trip-line { display: flex; justify-content: space-between; gap: 8px; }
+.trip-path { flex: 1; min-width: 40px; text-align: center; }
+.trip-from,
+.trip-to { max-width: 40%; overflow-wrap: anywhere; }
+
+.snapshot-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.snapshot-heading .card-title { margin: 0; }
+
+/* Full size snapshot, over everything. */
+#snapshot-card.expanded {
+  position: fixed;
+  z-index: 30;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(850px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+}
+
+/* "Map only" button: keep the brand bar and the map. */
+.panels-hidden .panel > :not(.brand-bar) { display: none; }
+
+/* Leaflet did not load: no map layer, just the static snapshot. */
+.no-leaflet .map-area { display: none; }
+
+/* Wide screens: full-screen map, one floating column on each side. */
 @media (min-width: 900px) {
-  .layout { grid-template-columns: 360px 1fr; gap: 24px; }
+  .map-area { position: fixed; inset: 0; height: auto; }
 
-  /* Keep the form in view while scrolling through long directions. */
-  .form-card { position: sticky; top: 16px; }
+  /* The columns let clicks through to the map; only what is inside them reacts.
+     Each column is as tall as the screen, and its long part scrolls inside itself. */
+  .panel {
+    position: fixed;
+    z-index: 10;
+    top: 16px;
+    bottom: 16px;
+    padding: 0;
+    pointer-events: none;
+  }
+  .panel > * { pointer-events: auto; flex: none; }
+  #left-panel { left: 16px; width: 300px; }
+  #right-panel { right: 16px; width: 300px; z-index: 20; }
+
+  .panel > .panel-scroll { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .panel-scroll > * { flex: none; }
+  .panel > .tabs-card { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .tabs-card > .segmented { flex: none; }
+  .tab-panel { min-height: 0; overflow-y: auto; }
+
+  /* Pinned to the bottom of their columns. */
+  #webex-card,
+  #snapshot-card:not(.expanded) { margin-top: auto; }
+  #snapshot-card:not(.expanded) { width: 240px; align-self: flex-end; }
+
+  .map-area .leaflet-left { left: 316px; }
+  .panels-hidden .map-area .leaflet-top.leaflet-left { top: 110px; left: 16px; }
+
+  /* No interactive map: give the static one the space between the columns. */
+  .no-leaflet #snapshot-card:not(.expanded) {
+    position: fixed;
+    top: 16px;
+    left: 332px;
+    right: 332px;
+    width: auto;
+    max-width: 850px;
+    margin: 0 auto;
+  }
+}
+
+@media (min-width: 1200px) {
+  #left-panel { width: 340px; }
+  #right-panel { width: 380px; }
+  .map-area .leaflet-left { left: 356px; }
+  .no-leaflet #snapshot-card:not(.expanded) { left: 372px; right: 412px; }
 }
 
 /* ===== 4. Cards, form fields and button ===== */
@@ -131,9 +244,6 @@ body {
   padding: 20px 22px;
   margin-bottom: 20px;
 }
-
-.layout > .card,
-.results-column > :last-child { margin-bottom: 0; }
 
 .card-title {
   margin: 0 0 14px;
@@ -561,8 +671,6 @@ button.loading::before {
   .site-header h1 { font-size: 1.3rem; }
   .logo { width: 32px; height: 32px; }
 
-  .container { margin: 16px auto; padding: 0 12px; }
-  .layout { gap: 16px; }
   .card { padding: 16px; }
 
   /* Bigger touch targets; 16px text stops iPhones from zooming into inputs. */

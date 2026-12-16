@@ -1,0 +1,115 @@
+/*
+  map.js - The interactive Leaflet map behind the panels (TKT-523).
+
+  results.js calls drawRoute() with the "map" part of the server's reply
+  ("API contract" in README.md), and clearRoute() after an error.
+
+  Leaflet comes from a CDN. If it can't load, window.L is missing: routeMap stays
+  null, every function that uses L returns early, and the page shows the static
+  route snapshot instead (the "no-leaflet" class on <body>). Any new function that
+  uses L or routeMap needs the same check.
+*/
+
+const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const OSM_ATTRIBUTION =
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+const START_VIEW = { center: [12.5, 122.5], zoom: 6 }; // the Philippines
+const ROUTE_COLOR = "#2b2e33";
+
+const basemapButtons = {
+  light: document.getElementById("basemap-light"),
+  streets: document.getElementById("basemap-streets"),
+};
+const fitRouteBtn = document.getElementById("fit-route-btn");
+
+let tileLayer = null;
+let routeLayer = null; // the line and the pins of the current route
+const routeMap = createMap();
+
+// Return the Leaflet map, or null if Leaflet did not load.
+function createMap() {
+  if (!window.L) {
+    document.body.classList.add("no-leaflet");
+    return null;
+  }
+  const map = L.map("map", { zoomControl: false }).setView(START_VIEW.center, START_VIEW.zoom);
+  L.control.zoom({ position: "topleft" }).addTo(map);
+  // "Light" and "Streets" are the same tiles: style.css softens .tiles-light only,
+  // so the route, the pins and the attribution keep their colors.
+  tileLayer = L.tileLayer(OSM_TILES, {
+    maxZoom: 19,
+    attribution: OSM_ATTRIBUTION,
+    className: "tiles-light",
+  }).addTo(map);
+  return map;
+}
+
+// Show "light" (softened) or "streets" (plain OpenStreetMap).
+function setBasemap(name) {
+  if (!routeMap) return;
+  tileLayer.getContainer().classList.toggle("tiles-light", name === "light");
+  Object.entries(basemapButtons).forEach(([key, button]) => {
+    button.setAttribute("aria-pressed", String(key === name));
+  });
+}
+
+// Draw the route line and its pins, then fit them in view.
+// data is the reply's "map" field. If it is missing or empty, nothing is drawn.
+function drawRoute(data) {
+  clearRoute();
+  if (!routeMap) return;
+
+  const shape = data && Array.isArray(data.shape) ? data.shape : [];
+  const points = data && Array.isArray(data.points) ? data.points : [];
+  if (shape.length === 0 && points.length === 0) return;
+
+  routeLayer = L.featureGroup().addTo(routeMap);
+  if (shape.length > 0) {
+    // A wide white line under the charcoal one makes the casing.
+    L.polyline(shape, { color: "#ffffff", weight: 9, opacity: 0.95, interactive: false }).addTo(routeLayer);
+    L.polyline(shape, { color: ROUTE_COLOR, weight: 4, interactive: false }).addTo(routeLayer);
+  }
+  points.forEach(addPin);
+
+  fitRouteBtn.disabled = false;
+  fitRoute();
+}
+
+function addPin(point) {
+  if (!routeMap) return;
+  const text = `${point.label}: ${point.name}`;
+  const icon = L.divIcon({ className: "map-pin", iconSize: [18, 18] });
+  const marker = L.marker([point.lat, point.lng], { icon }).addTo(routeLayer);
+  // Leaflet reads a text tooltip as HTML. The name was typed by a user, so pass
+  // an element filled with textContent instead.
+  const label = document.createElement("span");
+  label.textContent = text;
+  marker.bindTooltip(label, { direction: "top", offset: [0, -12] });
+  marker.getElement().setAttribute("aria-label", text);
+}
+
+function clearRoute() {
+  fitRouteBtn.disabled = true;
+  if (!routeMap || !routeLayer) return;
+  routeLayer.remove();
+  routeLayer = null;
+}
+
+// Zoom so the whole route shows in the part of the map that the panels don't cover.
+function fitRoute() {
+  if (!routeMap || !routeLayer) return;
+  const covered = (id) => {
+    const panel = document.getElementById(id);
+    return isWideScreen() && !panelsHidden() ? panel.offsetWidth + 16 : 0;
+  };
+  routeMap.fitBounds(routeLayer.getBounds(), {
+    paddingTopLeft: [covered("left-panel") + 32, 40],
+    paddingBottomRight: [covered("right-panel") + 32, 90], // 90: above the toolbar
+    maxZoom: 16,
+    animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  });
+}
+
+basemapButtons.light.addEventListener("click", () => setBasemap("light"));
+basemapButtons.streets.addEventListener("click", () => setBasemap("streets"));
+fitRouteBtn.addEventListener("click", fitRoute);
