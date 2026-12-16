@@ -6,8 +6,8 @@
   Always use textContent (not innerHTML) for text from the server or the user,
   so nobody can inject HTML into the page.
 
-  Uses drawRoute() and clearRoute() from map.js, and selectTab(), collapseSnapshot()
-  and isWideScreen() from layout.js.
+  Uses drawRoute() and clearRoute() from map.js, and selectTab(), setFormVisible(),
+  setFormSummary(), scrollToResults() and collapseSnapshot() from layout.js.
 */
 
 // Most bars in the step chart; longer trips join neighboring steps into one bar.
@@ -63,9 +63,10 @@ function showResults(data) {
   showMap(s.from, s.to, stops);
   showWebexStatus(data.webexSent);
   document.getElementById("results").hidden = false;
-  // The summary sits under the form, so bring it into view. On small screens the
-  // page would scroll away from the map, so leave it where it is.
-  if (isWideScreen()) document.querySelector(".results-column").scrollIntoView({ block: "start" });
+  // Collapse the form to one line, so the summary and the insights fit on the screen.
+  setFormSummary(s.from, s.to);
+  setFormVisible(false);
+  scrollToResults();
 }
 
 // Fuel use and cost, or a short note when the fuel fields were left blank.
@@ -174,7 +175,8 @@ function showError(message) {
   hideMap();
   clearRoute();
   showWebexStatus();
-  box.scrollIntoView({ block: "nearest" }); // the form above it can be taller than the panel
+  setFormVisible(true); // so the user can fix the locations
+  box.scrollIntoView({ block: "nearest" }); // the form above it can be taller than the screen
 }
 
 function clearMessages() {

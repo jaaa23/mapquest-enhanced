@@ -32,8 +32,20 @@ function createMap() {
     document.body.classList.add("no-leaflet");
     return null;
   }
-  const map = L.map("map", { zoomControl: false }).setView(START_VIEW.center, START_VIEW.zoom);
-  L.control.zoom({ position: "topleft" }).addTo(map);
+  const animate = !prefersReducedMotion();
+  const map = L.map("map", {
+    zoomControl: false,
+    attributionControl: false,
+    zoomAnimation: animate,
+    fadeAnimation: animate,
+    markerZoomAnimation: animate,
+  }).setView(START_VIEW.center, START_VIEW.zoom);
+  // style.css centers the bottomleft corner, so no panel covers the attribution.
+  L.control.attribution({ position: "bottomleft" }).addTo(map);
+  // Leaflet's corners sit behind the panels, so the zoom buttons move into the right
+  // column, above the route snapshot.
+  const zoom = L.control.zoom().addTo(map);
+  document.getElementById("zoom-slot").appendChild(zoom.getContainer());
   // "Light" and "Streets" are the same tiles: style.css softens .tiles-light only,
   // so the route, the pins and the attribution keep their colors.
   tileLayer = L.tileLayer(OSM_TILES, {
@@ -42,6 +54,10 @@ function createMap() {
     className: "tiles-light",
   }).addTo(map);
   return map;
+}
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 // Show "light" (softened) or "streets" (plain OpenStreetMap).
@@ -98,15 +114,17 @@ function clearRoute() {
 // Zoom so the whole route shows in the part of the map that the panels don't cover.
 function fitRoute() {
   if (!routeMap || !routeLayer) return;
-  const covered = (id) => {
-    const panel = document.getElementById(id);
-    return isWideScreen() && !panelsHidden() ? panel.offsetWidth + 16 : 0;
-  };
+  let left = 0;
+  let right = 0;
+  if (isWideScreen() && !panelsHidden()) {
+    left = document.getElementById("left-panel").getBoundingClientRect().right;
+    right = window.innerWidth - document.getElementById("right-panel").getBoundingClientRect().left;
+  }
   routeMap.fitBounds(routeLayer.getBounds(), {
-    paddingTopLeft: [covered("left-panel") + 32, 40],
-    paddingBottomRight: [covered("right-panel") + 32, 90], // 90: above the toolbar
+    paddingTopLeft: [left + 32, 40],
+    paddingBottomRight: [right + 32, 90], // 90: above the toolbar
     maxZoom: 16,
-    animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    animate: !prefersReducedMotion(),
   });
 }
 

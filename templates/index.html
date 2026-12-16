@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#12324f">
+  <meta name="theme-color" content="#c9d1da">
   <title>Route Analyzer</title>
   <!--
     Page layout. Owner: Justine (F3 - layout and styling)
@@ -56,7 +56,14 @@
         </div>
       </header>
 
-      <div class="panel-scroll">
+      <div class="panel-body">
+        <!-- The form collapsed to one line: "Manila → Pasig [Edit]". layout.js shows it
+             whenever the form is hidden, and results.js fills in the two places. -->
+        <div id="form-summary" class="card glass" hidden>
+          <div class="form-summary-text"><span>Plan a trip</span></div>
+          <button id="edit-route-btn" class="pill-btn" type="button" aria-controls="route-form" aria-label="Edit the trip">Edit</button>
+        </div>
+
         <!-- Trip form (Miguel wires it up in form.js) -->
         <form id="route-form" class="card form-card glass" novalidate>
           <h2 class="card-title">Plan a trip</h2>
@@ -151,15 +158,23 @@
 
       <!-- Webex trip summary status (F9). results.js reads webexSent from the reply. -->
       <div id="webex-card" class="card glass">
-        <strong>Webex</strong>
-        <span id="webex-status" role="status">Trip summaries post to the team's Webex room</span>
+        <span class="webex-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+        </span>
+        <div class="webex-text">
+          <strong>Webex</strong>
+          <span id="webex-status" role="status">Trip summaries post to the team's Webex room</span>
+        </div>
       </div>
     </div>
 
     <!-- ===== Right column: actions, tabs and the route snapshot ===== -->
     <div id="right-panel" class="panel">
       <div class="panel-actions">
-        <button id="clear-history-btn" class="btn-clear pill-btn" type="button" title="Clear all recent trips" disabled>Clear history</button>
+        <button id="clear-history-btn" class="btn-clear pill-btn" type="button" title="Clear all recent trips" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>
+          Clear history
+        </button>
         <button id="new-route-btn" class="pill-btn pill-dark" type="button">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
           New route
@@ -201,6 +216,9 @@
           <p class="empty-note">Compare fastest vs shortest: coming in TKT-505</p>
         </div>
       </section>
+
+      <!-- map.js puts Leaflet's + and - buttons here. Empty if Leaflet can't load. -->
+      <div id="zoom-slot" class="zoom-slot"></div>
 
       <!-- Route map (F7, Justine). results.js sets the src to /api/map?orig=...&dest=...
            and shows the card only after the image has loaded. It is also the only map

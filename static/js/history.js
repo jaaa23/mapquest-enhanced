@@ -106,7 +106,7 @@ function buildHistoryList(trips) {
     addSpan(line, "trip-path").innerHTML = CAR_ICON;
     addSpan(line, "trip-to", trip.to);
 
-    addSpan(row, "trip-meta", `${trip.date} · ${trip.duration} · Distance ${trip.distance}`);
+    addSpan(row, "trip-meta", `${trip.date} · ${trip.duration} · ${trip.distance}`);
 
     const item = document.createElement("li");
     item.appendChild(row);

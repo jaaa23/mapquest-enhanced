@@ -1,9 +1,10 @@
 /*
   layout.js - The panels around the map: tabs, New route, and the show/hide buttons (TKT-523).
 
-  Used by map.js (isWideScreen, panelsHidden), results.js and history.js (selectTab,
-  collapseSnapshot). "New route" uses functions from results.js and form.js; they load
-  later, but they are ready by the time anyone clicks.
+  Used by map.js (isWideScreen, panelsHidden), results.js (selectTab, setFormVisible,
+  setFormSummary, scrollToResults, collapseSnapshot) and history.js (selectTab).
+  "New route" uses functions from results.js and form.js; they load later, but they
+  are ready by the time anyone clicks.
 */
 
 const TAB_NAMES = ["steps", "history", "compare"];
@@ -49,9 +50,30 @@ TAB_NAMES.forEach((name, i) => {
 
 /* ---------- Show and hide the panels ---------- */
 
+// Show the whole form, or collapse it to the one-line card with the Edit button.
 function setFormVisible(visible) {
   document.getElementById("route-form").hidden = !visible;
+  document.getElementById("form-summary").hidden = visible;
   toggleFormBtn.setAttribute("aria-expanded", String(visible));
+}
+
+// The text of the collapsed form: "Manila → Pasig". Each place shortens by itself,
+// so a long start never hides the destination.
+function setFormSummary(from, to) {
+  const box = document.querySelector("#form-summary .form-summary-text");
+  box.replaceChildren(...[from, "→", to].map((text) => {
+    const part = document.createElement("span");
+    part.textContent = text;
+    return part;
+  }));
+  box.children[1].style.flex = "none";
+  box.title = `${from} → ${to}`;
+}
+
+// Back to the top: the left column on wide screens, the page (and the map) on small ones.
+function scrollToResults() {
+  document.getElementById("left-panel").scrollTop = 0;
+  if (!isWideScreen()) window.scrollTo(0, 0);
 }
 
 function panelsHidden() {
@@ -71,6 +93,11 @@ toggleFormBtn.addEventListener("click", () => {
 });
 
 togglePanelsBtn.addEventListener("click", () => setPanelsHidden(!panelsHidden()));
+
+document.getElementById("edit-route-btn").addEventListener("click", () => {
+  setFormVisible(true);
+  document.getElementById("orig").focus();
+});
 
 /* ---------- New route ---------- */
 
