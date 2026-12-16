@@ -30,6 +30,15 @@ function showResults(data, payload = null) {
   }
   summary.appendChild(stats);
 
+  // F9 / TKT-504: the server says whether the trip summary reached the Webex room.
+  if (data.webexSent === true) {
+    const badge = document.createElement("span");
+    badge.id = "webex-badge";
+    badge.className = "badge badge-ok";
+    badge.textContent = "Sent to Webex";
+    summary.appendChild(badge);
+  }
+
   const warnings = document.getElementById("warnings");
   warnings.replaceChildren();
   const roadWarnings = Array.isArray(data.warnings) ? data.warnings : [];

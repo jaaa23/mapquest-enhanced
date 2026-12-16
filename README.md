@@ -259,8 +259,12 @@ Success reply:
  "summary": {"from": "...", "stops": ["..."], "to": "...", "duration": "00:49:29", "distance": 61.32,
              "unit": "km", "fuelLiters": 5.11, "fuelCost": 332.15, "arrival": "03:45 PM"},
  "warnings": ["Toll roads", "Bridges"],
- "steps": [{"n": 1, "narrative": "Start out going north on ...", "distance": 1.28}]}
+ "steps": [{"n": 1, "narrative": "Start out going north on ...", "distance": 1.28}],
+ "webexSent": true}
 ```
+`webexSent` (F9) is `true` only when the trip summary was posted to the Webex room, and
+`false` when Webex is not configured, can't be reached or fails. The page then shows a green
+"Sent to Webex" badge (`#webex-badge`, class `badge badge-ok`) inside `#summary`.
 `stops` is the cleaned list that was sent (`[]` when there are none). With stops, MapQuest
 returns one leg per part of the trip, and `steps` joins the steps of every leg into one
 numbered list. `fuelLiters`, `fuelCost` and `arrival` may be `null`. MapQuest no longer returns
@@ -322,6 +326,7 @@ The JavaScript looks these up, so keep them in `index.html` even when restyling:
 `route-form`, `orig`, `dest`, `unit`, `route-type`, `avoid-tolls`, `avoid-highways`,
 `km-per-liter`, `fuel-price`, `submit-btn`, `error-box`, `results`, `summary`, `warnings`,
 `steps`, `history`, `clear-history-btn`, `stops-list`, `add-stop-btn`, `map-box`, `route-map`.
+`results.js` adds `webex-badge` inside `#summary` when `webexSent` is true.
 The stop boxes are made by `form.js`: their ids are `stop-1` to `stop-3` and they have the
 `stop-input` class.
 `form.js` also looks up the `.results-column` class (to scroll back to the results), so keep it too.

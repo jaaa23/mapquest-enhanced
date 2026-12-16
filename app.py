@@ -67,7 +67,7 @@ def directions():
 
     Expects JSON: {"orig", "dest", "stops", "unit", "routeType", "avoids",
                    "kmPerLiter", "fuelPrice"}   ("stops" is optional)
-    Returns JSON: see README.md, "API contract".
+    Returns JSON: see README.md, "API contract". Includes "webexSent" (bool).
     """
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -100,10 +100,13 @@ def directions():
 
     # F9: post the trip to the team's Webex room. send_trip_summary never raises,
     # but this second safety net makes sure a Webex bug can never break directions.
+    # webexSent tells the page whether to show the "Sent to Webex" badge (TKT-504).
+    webex_sent = False
     try:
-        webex_api.send_trip_summary(reply["summary"])
+        webex_sent = webex_api.send_trip_summary(reply["summary"]) is True
     except Exception as error:
         log.warning("Webex summary failed: %s", type(error).__name__)
+    reply["webexSent"] = webex_sent
 
     return jsonify(reply)
 
