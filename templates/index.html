@@ -87,8 +87,8 @@
             <div class="field">
               <label for="unit">Units</label>
               <select id="unit" name="unit">
-                <option value="k">Kilometers</option>
-                <option value="m">Miles</option>
+                <option value="k">Metric (km)</option>
+                <option value="m">English (miles)</option>
               </select>
             </div>
 
@@ -210,10 +210,20 @@
           <div id="history"></div>
         </div>
 
-        <!-- TKT-505 (fastest vs shortest): after it merges, move its #compare-btn and
-             #compare-table into this panel and remove the placeholder line. -->
+        <!-- Compare fastest vs shortest (TKT-505). results.js shows the button for driving trips,
+             asks POST /api/compare and fills the table, which stays hidden until the reply arrives. -->
         <div id="panel-compare" class="tab-panel" role="tabpanel" aria-labelledby="tab-compare" tabindex="0" hidden>
-          <p class="empty-note">Compare fastest vs shortest: coming in TKT-505</p>
+          <h2 class="card-title">Fastest vs shortest</h2>
+          <p id="compare-empty" class="empty-note">Get directions for a driving route (Fastest or Shortest) to compare it here.</p>
+          <button id="compare-btn" class="btn-add-stop" type="button" hidden>Compare fastest vs shortest</button>
+          <div class="table-wrap">
+            <table id="compare-table" class="steps-table" hidden>
+              <thead>
+                <tr><th>Measure</th><th>Fastest</th><th class="col-dist">Shortest</th></tr>
+              </thead>
+              <tbody id="compare-rows"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 

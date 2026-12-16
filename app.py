@@ -15,6 +15,7 @@ How the pieces fit together:
         |                                    ->  MapQuest Static Map API (GET /api/map)
         |                ->  insights.py      (warnings, arrival time, fuel cost, history)
         |                ->  webex_api.py     ->  Webex Messages API  (trip summary, F9)
+        |  POST /api/compare asks for the fastest AND the shortest route (TKT-505)
         v
     JSON reply  ->  static/js/results.js draws it on the page
 
@@ -69,7 +70,7 @@ def directions():
 
     Expects JSON: {"orig", "dest", "stops", "unit", "routeType", "avoids",
                    "kmPerLiter", "fuelPrice"}   ("stops" is optional)
-    Returns JSON: see README.md, "API contract".
+    Returns JSON: see README.md, "API contract". Includes "webexSent" (bool).
     """
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
@@ -102,10 +103,50 @@ def directions():
 
     # F9: post the trip to the team's Webex room. send_trip_summary never raises,
     # but this second safety net makes sure a Webex bug can never break directions.
+    # webexSent tells the page whether to show the "Sent to Webex" badge (TKT-504).
+    webex_sent = False
     try:
-        webex_api.send_trip_summary(reply["summary"])
+        webex_sent = webex_api.send_trip_summary(reply["summary"]) is True
     except Exception as error:
         log.warning("Webex summary failed: %s", type(error).__name__)
+    reply["webexSent"] = webex_sent
+
+    return jsonify(reply)
+
+
+@app.post("/api/compare")
+def compare():
+    """Compare the fastest and the shortest route for the same trip (TKT-505).
+
+    Takes the same JSON body as POST /api/directions ("routeType" is ignored,
+    because both route types are asked for). Errors use the same format.
+    Nothing is saved to the history and nothing is posted to Webex.
+    Returns JSON: {"ok": true, "fastest": {...}, "shortest": {...}}, where each
+    route holds "distance", "unit", "duration", "fuelLiters" and "fuelCost".
+    """
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = {}
+    orig = str(data.get("orig") or "").strip()
+    dest = str(data.get("dest") or "").strip()
+    if not orig or not dest:
+        return error_reply(611, STATUS_MESSAGES[611], 400)
+
+    stops, stops_problem = read_stops(data)
+    if stops_problem:
+        return error_reply(None, stops_problem, 400)
+
+    unit, _route_type, avoids = read_options(data)
+    reply = {"ok": True}
+    for route_type in ("fastest", "shortest"):
+        try:
+            status, json_data, _url = get_route(orig, dest, unit, route_type, avoids, stops)
+        except requests.exceptions.RequestException:
+            return error_reply(None, "Could not reach MapQuest. Check your internet connection.", 502)
+        if status != 0:
+            message = STATUS_MESSAGES.get(status, f"MapQuest returned status code {status}.")
+            return error_reply(status, message, 400)
+        reply[route_type] = route_numbers(json_data["route"], unit, data)
 
     return jsonify(reply)
 
@@ -197,27 +238,13 @@ def read_stops(data):
 
 def build_reply(orig, dest, route, data, unit, stops=None):
     """Turn MapQuest's big JSON into the small JSON our page needs."""
-    # MapQuest already returns distances in the unit we asked for.
-    unit_label = "km" if unit == "k" else "mi"
-
-    distance = round(route["distance"], 2)
-    # MapQuest no longer returns fuelUsed, so fuel is estimated from the
-    # distance in km and the car's fuel efficiency the user typed in.
-    distance_km = distance if unit_label == "km" else distance * MILES_TO_KM
-    km_per_liter = to_number(data.get("kmPerLiter"))
-    fuel_price = to_number(data.get("fuelPrice"))
-
     return {
         "ok": True,
         "summary": {
             "from": orig,
             "stops": list(stops or []),
             "to": dest,
-            "duration": route["formattedTime"],
-            "distance": distance,
-            "unit": unit_label,
-            "fuelLiters": insights.fuel_liters(distance_km, km_per_liter),
-            "fuelCost": insights.fuel_cost(distance_km, km_per_liter, fuel_price),
+            **route_numbers(route, unit, data),
             "arrival": insights.arrival_time(route),
         },
         "warnings": insights.road_warnings(route),
@@ -235,6 +262,31 @@ def build_reply(orig, dest, route, data, unit, stops=None):
             )
         ],
         "map": build_map_data(orig, dest, route, stops),
+    }
+
+
+def route_numbers(route, unit, data):
+    """Return the distance, duration and fuel estimates of one MapQuest route.
+
+    Used by the trip summary (POST /api/directions) and by each column of
+    POST /api/compare, so both always do the same fuel maths.
+    """
+    # MapQuest already returns distances in the unit we asked for.
+    unit_label = "km" if unit == "k" else "mi"
+
+    distance = round(route["distance"], 2)
+    # MapQuest no longer returns fuelUsed, so fuel is estimated from the
+    # distance in km and the car's fuel efficiency the user typed in.
+    distance_km = distance if unit_label == "km" else distance * MILES_TO_KM
+    km_per_liter = to_number(data.get("kmPerLiter"))
+    fuel_price = to_number(data.get("fuelPrice"))
+
+    return {
+        "distance": distance,
+        "unit": unit_label,
+        "duration": route["formattedTime"],
+        "fuelLiters": insights.fuel_liters(distance_km, km_per_liter),
+        "fuelCost": insights.fuel_cost(distance_km, km_per_liter, fuel_price),
     }
 
 

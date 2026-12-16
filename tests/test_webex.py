@@ -85,6 +85,34 @@ class WebexDirectionsTests(unittest.TestCase):
         self.assertEqual(summary["distance"], 12.3)
         self.assertEqual(summary["unit"], "km")
 
+    def test_webex_sent_is_true_when_the_summary_was_posted(self):
+        self.send_summary.return_value = True
+
+        response = self.post_directions()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIs(response.get_json()["webexSent"], True)
+
+    def test_webex_sent_is_false_when_webex_is_not_configured(self):
+        # Use the real send_trip_summary with empty settings: no network call is made.
+        self.webex_patch.stop()
+        with patch.object(webex_api, "WEBEX_TOKEN", ""), \
+                patch.object(webex_api.requests, "post") as mock_post:
+            response = self.post_directions()
+        self.webex_patch.start()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIs(response.get_json()["webexSent"], False)
+        mock_post.assert_not_called()
+
+    def test_webex_sent_is_false_when_sending_raises(self):
+        self.send_summary.side_effect = Exception("Webex bug")
+
+        with self.assertLogs("app", level="WARNING"):
+            response = self.post_directions()
+
+        self.assertIs(response.get_json()["webexSent"], False)
+
     def test_failed_route_does_not_send_a_summary(self):
         response = self.post_directions(orig="Nowhere", status=402)
 

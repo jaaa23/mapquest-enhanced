@@ -16,7 +16,8 @@ const MAX_STEP_BARS = 40;
 const webexStatus = document.getElementById("webex-status");
 const WEBEX_NEUTRAL_TEXT = webexStatus.textContent;
 
-function showResults(data) {
+// payload is the form body that got these results; the Compare button sends it again.
+function showResults(data, payload = null) {
   const s = data.summary;
   const summary = document.getElementById("summary");
   summary.replaceChildren();
@@ -62,6 +63,7 @@ function showResults(data) {
   drawRoute(data.map); // the interactive map; draws nothing if the reply has no map
   showMap(s.from, s.to, stops);
   showWebexStatus(data.webexSent);
+  resetCompare(payload);
   document.getElementById("results").hidden = false;
   // Collapse the form to one line, so the summary and the insights fit on the screen.
   setFormSummary(s.from, s.to);
@@ -120,11 +122,18 @@ function setStepsVisible(visible) {
   document.getElementById("steps-empty").hidden = visible;
 }
 
-// webexSent (TKT-504) is true or false. A reply without it shows the neutral line.
+// webexSent (F9, TKT-504) says whether the trip summary reached the Webex room: true shows
+// the green badge, false "Not sent". Without it (no trip yet, or an error) the line is neutral.
 function showWebexStatus(webexSent) {
-  if (webexSent === true) webexStatus.textContent = "Summary sent";
-  else if (webexSent === false) webexStatus.textContent = "Not sent";
-  else webexStatus.textContent = WEBEX_NEUTRAL_TEXT;
+  if (webexSent !== true) {
+    webexStatus.textContent = webexSent === false ? "Not sent" : WEBEX_NEUTRAL_TEXT;
+    return;
+  }
+  const badge = document.createElement("span");
+  badge.id = "webex-badge";
+  badge.className = "badge badge-ok";
+  badge.textContent = "Sent to Webex";
+  webexStatus.replaceChildren(badge);
 }
 
 // Route map (F7, owner: Justine).
@@ -175,6 +184,7 @@ function showError(message) {
   hideMap();
   clearRoute();
   showWebexStatus();
+  resetCompare(null); // the Compare tab is outside #results, so clear it too
   setFormVisible(true); // so the user can fix the locations
   box.scrollIntoView({ block: "nearest" }); // the form above it can be taller than the screen
 }
@@ -217,4 +227,80 @@ function addBadge(container, text, className) {
   badge.className = className;
   badge.textContent = text;
   container.appendChild(badge);
+}
+
+// Compare fastest vs shortest (TKT-505).
+// The button sends the trip that is on screen to POST /api/compare, which asks
+// MapQuest for both route types (nothing is saved to the history or sent to Webex).
+// The reply fills #compare-table with one column per route type.
+const compareBtn = document.getElementById("compare-btn");
+const COMPARE_TEXT = compareBtn.textContent;   // "Compare fastest vs shortest"
+let compareTrip = null;                         // form body of the trip on screen
+
+compareBtn.addEventListener("click", async () => {
+  if (!compareTrip) return;
+  const trip = compareTrip;
+  clearMessages();
+  setCompareLoading(true);
+  try {
+    const data = await requestDirections(trip, "/api/compare");
+    if (trip !== compareTrip) return;   // a new trip was planned meanwhile
+    if (data.ok) {
+      showCompare(data);
+    } else {
+      showCompareError(data.message || "Could not compare the routes. Please try again.");
+    }
+  } catch (err) {
+    if (trip === compareTrip) showCompareError(err.message);
+  } finally {
+    setCompareLoading(false);
+  }
+});
+
+// A new trip is on screen (or none, after an error): hide the old comparison and remember the trip.
+function resetCompare(payload) {
+  compareTrip = payload;
+  // The comparison only covers driving routes, so walking and bicycle trips get a note, not the button.
+  const canCompare = payload !== null && !["pedestrian", "bicycle"].includes(payload.routeType);
+  compareBtn.hidden = !canCompare;
+  document.getElementById("compare-empty").hidden = canCompare;
+  document.getElementById("compare-rows").replaceChildren();
+  document.getElementById("compare-table").hidden = true;
+}
+
+function showCompare(data) {
+  const rows = document.getElementById("compare-rows");
+  rows.replaceChildren();
+  const fastest = data.fastest;
+  const shortest = data.shortest;
+  const liters = (r) => (r.fuelLiters === null ? "—" : `${Number(r.fuelLiters).toFixed(2)} L`);
+  const cost = (r) => (r.fuelCost === null ? "—" : `₱${Number(r.fuelCost).toFixed(2)}`);
+  [
+    ["Distance", (r) => `${r.distance} ${r.unit}`],
+    ["Duration", (r) => r.duration],
+    ["Estimated fuel", liters],
+    ["Estimated fuel cost", cost],
+  ].forEach(([label, format]) => {
+    const row = rows.insertRow();
+    row.insertCell().textContent = label;
+    row.insertCell().textContent = format(fastest);
+    row.insertCell().textContent = format(shortest);
+  });
+  document.getElementById("compare-table").hidden = false;
+}
+
+// Unlike showError, this keeps the directions on screen: only the comparison failed.
+function showCompareError(message) {
+  const box = document.getElementById("error-box");
+  box.textContent = message;
+  box.hidden = false;
+  document.getElementById("compare-table").hidden = true;
+  // The button is in the Compare tab, so the error box can be off screen.
+  box.scrollIntoView({ block: "center" });
+}
+
+function setCompareLoading(isLoading) {
+  compareBtn.disabled = isLoading;
+  compareBtn.textContent = isLoading ? "Comparing..." : COMPARE_TEXT;
+  compareBtn.classList.toggle("loading", isLoading);
 }
