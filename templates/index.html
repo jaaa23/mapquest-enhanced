@@ -54,8 +54,8 @@
         <div class="field">
           <label for="unit">Units</label>
           <select id="unit" name="unit">
-            <option value="k">Kilometers</option>
-            <option value="m">Miles</option>
+            <option value="k">Metric (km)</option>
+            <option value="m">English (miles)</option>
           </select>
         </div>
 
@@ -121,6 +121,18 @@
               <tr><th class="col-n">#</th><th>Instruction</th><th class="col-dist">Distance</th></tr>
             </thead>
             <tbody id="steps"></tbody>
+          </table>
+        </div>
+
+        <!-- Compare fastest vs shortest (TKT-505). results.js asks POST /api/compare
+             and fills the table, which stays hidden until the reply arrives. -->
+        <p><button id="compare-btn" class="btn-add-stop" type="button">Compare fastest vs shortest</button></p>
+        <div class="table-wrap">
+          <table id="compare-table" class="steps-table" hidden>
+            <thead>
+              <tr><th>Measure</th><th>Fastest</th><th class="col-dist">Shortest</th></tr>
+            </thead>
+            <tbody id="compare-rows"></tbody>
           </table>
         </div>
       </section>

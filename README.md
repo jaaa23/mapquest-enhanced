@@ -173,8 +173,11 @@ node --check static/js/results.js
 The checks cover multiple stops (order in the URL, blank stops dropped, the 3-stop limit,
 steps from every leg, history without stops), the route map (the image reply, the same route
 with its options and stops, error replies, the API key never reaching the browser), the Webex
-summary (sent only after a successful route, with its stops), the Jenkins build notices
-(result icons, short commit and link, skipped without credentials, never failing a build), valid and invalid fuel inputs,
+summary (sent only after a successful route, with its stops), the fastest vs shortest
+comparison (both route types asked for, the numbers of each, one failure returning the error
+format, no history saved and nothing sent to Webex), the Jenkins build notices (result icons,
+short commit and link, skipped without credentials, never failing a build), valid and invalid
+fuel inputs,
 both MapQuest duration fields, road-warning flags, newest-first history and CSV headers, route
 option unit conversion, defaults and URL parameters, successful history saving, invalid-route
 and missing-location errors, and network failures. For the live demo, also test one route with
@@ -345,8 +348,12 @@ Success reply:
  "summary": {"from": "...", "stops": ["..."], "to": "...", "duration": "00:49:29", "distance": 61.32,
              "unit": "km", "fuelLiters": 5.11, "fuelCost": 332.15, "arrival": "03:45 PM"},
  "warnings": ["Toll roads", "Bridges"],
- "steps": [{"n": 1, "narrative": "Start out going north on ...", "distance": 1.28}]}
+ "steps": [{"n": 1, "narrative": "Start out going north on ...", "distance": 1.28}],
+ "webexSent": true}
 ```
+`webexSent` (F9) is `true` only when the trip summary was posted to the Webex room, and
+`false` when Webex is not configured, can't be reached or fails. The page then shows a green
+"Sent to Webex" badge (`#webex-badge`, class `badge badge-ok`) inside `#summary`.
 `stops` is the cleaned list that was sent (`[]` when there are none). With stops, MapQuest
 returns one leg per part of the trip, and `steps` joins the steps of every leg into one
 numbered list. `fuelLiters`, `fuelCost` and `arrival` may be `null`. MapQuest no longer returns
@@ -356,6 +363,19 @@ Error reply (HTTP 400 or 502):
 ```json
 {"ok": false, "status": 402, "message": "We couldn't find a route. ..."}
 ```
+
+**`POST /api/compare`** (TKT-505) – the fastest and the shortest route for the same trip,
+side by side. Same request body as `POST /api/directions`; `routeType` is ignored because
+Flask asks MapQuest twice, once with `fastest` and once with `shortest`, using the same
+`unit`, `avoids` and `stops`. Nothing is saved to the trip history and nothing is posted to
+Webex. Success reply (`fuelLiters` and `fuelCost` may be `null`, as in the summary):
+```json
+{"ok": true,
+ "fastest":  {"distance": 61.32, "unit": "km", "duration": "00:49:29", "fuelLiters": 5.11, "fuelCost": 332.15},
+ "shortest": {"distance": 55.80, "unit": "km", "duration": "01:02:10", "fuelLiters": 4.65, "fuelCost": 302.25}}
+```
+Errors use the same format and HTTP codes as `POST /api/directions`. If either route fails,
+the whole reply is that error.
 
 **`GET /api/map?orig=...&dest=...&stops=...&routeType=...&avoids=...`** – the route drawn as
 a map image (F7). The page uses it as an `<img src>`. `stops`, `routeType` and `avoids` are
@@ -395,9 +415,12 @@ The JavaScript looks these up, so keep them in `index.html` even when restyling:
 `route-form`, `orig`, `dest`, `unit`, `route-type`, `avoid-tolls`, `avoid-highways`,
 `km-per-liter`, `fuel-price`, `submit-btn`, `error-box`, `results`, `summary`, `warnings`,
 `steps`, `history`, `clear-history-btn`, `stops-list`, `add-stop-btn`, `map-box`, `route-map`.
+`results.js` adds `webex-badge` inside `#summary` when `webexSent` is true.
 The stop boxes are made by `form.js`: their ids are `stop-1` to `stop-3` and they have the
 `stop-input` class.
 `form.js` also looks up the `.results-column` class (to scroll back to the results), so keep it too.
+`results.js` also uses `compare-btn`, `compare-table` and `compare-rows` (TKT-505: the
+"Compare fastest vs shortest" button and its table, under the directions).
 
 ## Shared CSS classes
 
