@@ -157,7 +157,8 @@ compareBtn.addEventListener("click", async () => {
 // A new trip is on screen: hide the old comparison and remember the new trip.
 function resetCompare(payload) {
   compareTrip = payload;
-  compareBtn.hidden = !payload;
+  // The comparison only covers driving routes, so walking and bicycle trips don't get the button.
+  compareBtn.hidden = !payload || ["pedestrian", "bicycle"].includes(payload.routeType);
   document.getElementById("compare-rows").replaceChildren();
   document.getElementById("compare-table").hidden = true;
 }
@@ -189,6 +190,8 @@ function showCompareError(message) {
   box.textContent = message;
   box.hidden = false;
   document.getElementById("compare-table").hidden = true;
+  // The button is below the steps, so on a long route the error box is off screen.
+  box.scrollIntoView({ block: "center" });
 }
 
 function setCompareLoading(isLoading) {
