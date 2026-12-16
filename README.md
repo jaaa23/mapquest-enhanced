@@ -10,6 +10,8 @@ It starts from the final code of Cisco DEVASC **Lab 4.9.2 – Integrate a REST A
 in a Python Application** (kept unchanged in `original/`) and adds team-built
 enhancements.
 
+*Screenshot of the map dashboard: to be added (TKT-523).*
+
 ## Features
 
 | # | Feature | Owner | Main files | Status |
@@ -77,6 +79,15 @@ enhancements.
     time, arrival, fuel) to the team's Webex room. See [Webex trip summary (F9)](#webex-trip-summary-f9).
   - It is optional: without `WEBEX_TOKEN` and `WEBEX_ROOM_ID` nothing is posted, and a Webex
     problem never breaks the directions.
+
+- **Interactive map dashboard (TKT-523):**
+  - A full-screen Leaflet map shows the route line and a pin for the start, each stop and the
+    destination. The panels float over it: form, summary and insights on the left, and the
+    Steps, History and Compare tabs on the right.
+  - Both map styles use OpenStreetMap tiles, so no extra key is needed. "Light" is the same map,
+    softened with CSS.
+  - After a search the form collapses to one line; Edit or New route opens it again.
+  - Leaflet comes from a CDN. If it can't load, the page shows the static route map (F7) instead.
 
 **Next (Project Activity 4):** add the backlog features in [`BACKLOG.md`](BACKLOG.md). The
 GitHub Actions pipeline (F5) is described in [CI/CD pipeline](#cicd-pipeline).
@@ -167,6 +178,8 @@ Check the JavaScript files for syntax errors (needs Node.js):
 ```bash
 node --check static/js/form.js
 node --check static/js/history.js
+node --check static/js/layout.js
+node --check static/js/map.js
 node --check static/js/results.js
 ```
 
@@ -320,6 +333,8 @@ without any error, so check that the route starts and ends where you expect.
 | `templates/index.html` | The page structure. |
 | `static/css/style.css` | The page styling. |
 | `static/js/form.js` | Reads and checks the form, calls `/api/directions`. |
+| `static/js/map.js` | The interactive Leaflet map: tiles, route line, pins, Fit route (TKT-523). |
+| `static/js/layout.js` | The panels around the map: tabs, New route, collapsed form, snapshot size (TKT-523). |
 | `static/js/results.js` | Draws the summary, warnings, route map and steps; shows errors. |
 | `static/js/history.js` | Loads, shows and clears recent trips through `/api/history`. |
 | `original/` | The unchanged lab code, for comparison. |
@@ -349,15 +364,25 @@ Success reply:
              "unit": "km", "fuelLiters": 5.11, "fuelCost": 332.15, "arrival": "03:45 PM"},
  "warnings": ["Toll roads", "Bridges"],
  "steps": [{"n": 1, "narrative": "Start out going north on ...", "distance": 1.28}],
+ "map": {"shape": [[14.5995, 120.9842], [14.5764, 121.0851]],
+         "points": [{"label": "Start", "name": "Manila", "lat": 14.5995, "lng": 120.9842},
+                    {"label": "Stop 1", "name": "Makati", "lat": 14.5547, "lng": 121.0244},
+                    {"label": "Destination", "name": "Pasig", "lat": 14.5764, "lng": 121.0851}]},
  "webexSent": true}
 ```
 `webexSent` (F9) is `true` only when the trip summary was posted to the Webex room, and
 `false` when Webex is not configured, can't be reached or fails. The page then shows a green
-"Sent to Webex" badge (`#webex-badge`, class `badge badge-ok`) inside `#summary`.
+"Sent to Webex" badge (`#webex-badge`, class `badge badge-ok`) in the Webex card, or "Not sent".
 `stops` is the cleaned list that was sent (`[]` when there are none). With stops, MapQuest
 returns one leg per part of the trip, and `steps` joins the steps of every leg into one
 numbered list. `fuelLiters`, `fuelCost` and `arrival` may be `null`. MapQuest no longer returns
 `fuelUsed`, so fuel is estimated as distance in km ÷ the car's km per liter.
+
+`map` (TKT-523) is for the interactive map. `shape` is the route line as `[lat, lng]` pairs, from
+MapQuest's `fullShape` option; a long route is thinned to at most 2000 points, keeping the first
+and the last. `points` holds the start, the stops in order and the destination, named as the user
+typed them; a place without coordinates is left out. If MapQuest sends no shape, both lists are
+empty and the reply is still `"ok": true`.
 
 Error reply (HTTP 400 or 502):
 ```json
@@ -415,12 +440,19 @@ The JavaScript looks these up, so keep them in `index.html` even when restyling:
 `route-form`, `orig`, `dest`, `unit`, `route-type`, `avoid-tolls`, `avoid-highways`,
 `km-per-liter`, `fuel-price`, `submit-btn`, `error-box`, `results`, `summary`, `warnings`,
 `steps`, `history`, `clear-history-btn`, `stops-list`, `add-stop-btn`, `map-box`, `route-map`.
-`results.js` adds `webex-badge` inside `#summary` when `webexSent` is true.
+`results.js` adds `webex-badge` inside `#webex-status` (the Webex card) when `webexSent` is true.
 The stop boxes are made by `form.js`: their ids are `stop-1` to `stop-3` and they have the
 `stop-input` class.
 `form.js` also looks up the `.results-column` class (to scroll back to the results), so keep it too.
-`results.js` also uses `compare-btn`, `compare-table` and `compare-rows` (TKT-505: the
-"Compare fastest vs shortest" button and its table, under the directions).
+`results.js` also uses `compare-btn`, `compare-table`, `compare-rows` and `compare-empty` (TKT-505: the
+"Compare fastest vs shortest" button, its table and the note shown without a driving trip, in the Compare tab).
+
+Added with the map dashboard (TKT-523), used by `map.js`, `layout.js` and `results.js`:
+`map`, `basemap-light`, `basemap-streets`, `fit-route-btn`, `zoom-slot`, `left-panel`, `right-panel`,
+`toggle-form-btn`, `toggle-panels-btn`, `form-summary`, `edit-route-btn`, `new-route-btn`,
+`step-bars`, `insights`, `steps-empty`, `snapshot-card`, `snapshot-expand-btn`, `webex-status`,
+`tab-steps`, `tab-history`, `tab-compare`, `panel-steps`, `panel-history`, `panel-compare`.
+Leaflet's `<script>` must stay before `map.js`, and `map.js` and `layout.js` before `results.js`.
 
 ## Shared CSS classes
 
@@ -428,11 +460,11 @@ Defined in `static/css/style.css` (section 6) for the JavaScript to add or remov
 
 | Class | Use it on | Example |
 |-------|-----------|---------|
-| `.stats` + `.stat` | Summary numbers (F4). `.stat` holds a `.stat-value` and a `.stat-label`; put several in a `.stats` grid. | `<div class="stat"><span class="stat-value">61.32 km</span><span class="stat-label">Distance</span></div>` |
-| `.badge` | Road warnings (F4). Amber by default; add `.badge-info` (blue) or `.badge-ok` (green). | `<span class="badge">Toll roads</span>` |
+| `.stats` + `.stat` | Fuel numbers in the insights card (F4). `.stat` holds a `.stat-value` and a `.stat-label`; put several in a `.stats` grid. | `<div class="stat"><span class="stat-value">5.11 L</span><span class="stat-label">Estimated fuel</span></div>` |
+| `.badge` | Road warnings (F4). Amber by default; add `.badge-info` (blue) or `.badge-ok` (green). Add `.segment` to show it as a label over a colored bar. | `<span class="badge">Toll roads</span>` |
 | `.input-error` | An input or select that failed a check (F1). Optional message under it with `.error-text`. | `input.classList.add("input-error")` |
 | `.loading` | While waiting for the server (F1). On the button it shows a spinner (also set `disabled`); on other elements it fades the old content. | `button.classList.add("loading")` |
-| `.history-row` | A clickable row in the Recent trips table (F1, defined in section 5). | `row.className = "history-row"` |
+| `.history-row` | A clickable trip in the History tab (F1, defined in section 5). | `row.className = "history-row"` |
 
 Show and hide elements with the `hidden` attribute, as the JavaScript does now; the CSS
 makes sure `hidden` always wins.

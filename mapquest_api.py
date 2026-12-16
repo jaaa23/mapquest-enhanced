@@ -34,8 +34,9 @@ def build_url(orig, dest, unit="k", route_type="fastest", avoids=None, stops=Non
     """
     # The stops come first and the destination last, so MapQuest visits them in order.
     destinations = list(stops or []) + [dest]
+    # fullShape=true returns every point of the route line, for the interactive map (TKT-523).
     params = {"key": API_KEY, "from": orig, "to": destinations,
-              "unit": unit, "routeType": route_type}
+              "unit": unit, "routeType": route_type, "fullShape": "true"}
     if avoids:
         params["avoids"] = avoids
 

@@ -3,156 +3,257 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#12324f">
-  <title>MapQuest Directions</title>
+  <meta name="theme-color" content="#c9d1da">
+  <title>Route Analyzer</title>
   <!--
     Page layout. Owner: Justine (F3 - layout and styling)
+    Map-first dashboard (TKT-523): a full-screen Leaflet map with floating panels.
     IMPORTANT: the id="..." names below are used by the JavaScript files.
     You can move, wrap and style elements freely, but keep every id.
     The full list is in README.md ("Page element IDs").
     Shared CSS classes for the JavaScript (.stat, .badge, .input-error, .loading)
     are listed in README.md ("Shared CSS classes").
   -->
+  <!-- Leaflet 1.9.4, pinned. The browser rejects the file if it does not match the hash. -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-  <header class="site-header">
-    <div class="header-inner">
-      <!-- Map pin icon (decorative) -->
-      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>
-      </svg>
-      <div>
-        <h1>MapQuest Directions</h1>
-        <p class="tagline">Turn-by-turn directions, trip cost and arrival time.</p>
+  <!-- ===== Map layer, behind the panels (map.js). Hidden if Leaflet can't load. ===== -->
+  <div class="map-area">
+    <div id="map" role="region" aria-label="Interactive route map"></div>
+    <div class="map-toolbar">
+      <div class="segmented" role="group" aria-label="Map style">
+        <button id="basemap-light" type="button" aria-pressed="true">Light</button>
+        <button id="basemap-streets" type="button" aria-pressed="false">Streets</button>
+      </div>
+      <button id="fit-route-btn" class="pill-btn" type="button" disabled>Fit route</button>
+    </div>
+  </div>
+
+  <main class="container layout">
+    <!-- ===== Left column: brand bar, trip form, summary, insights, Webex ===== -->
+    <div id="left-panel" class="panel">
+      <header class="site-header brand-bar glass">
+        <div class="header-inner">
+          <!-- Map pin icon (decorative) -->
+          <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>
+          </svg>
+          <div class="brand-text">
+            <h1>Route Analyzer</h1>
+            <p class="tagline">Directions, trip cost and arrival time.</p>
+          </div>
+          <button id="toggle-form-btn" class="icon-btn" type="button" aria-expanded="true"
+                  aria-controls="route-form" aria-label="Trip form" title="Show or hide the trip form">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/></svg>
+          </button>
+          <button id="toggle-panels-btn" class="icon-btn" type="button" aria-pressed="false"
+                  aria-label="Map only" title="Show only the map">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="panel-body">
+        <!-- The form collapsed to one line: "Manila → Pasig [Edit]". layout.js shows it
+             whenever the form is hidden, and results.js fills in the two places. -->
+        <div id="form-summary" class="card glass" hidden>
+          <div class="form-summary-text"><span>Plan a trip</span></div>
+          <button id="edit-route-btn" class="pill-btn" type="button" aria-controls="route-form" aria-label="Edit the trip">Edit</button>
+        </div>
+
+        <!-- Trip form (Miguel wires it up in form.js) -->
+        <form id="route-form" class="card form-card glass" novalidate>
+          <h2 class="card-title">Plan a trip</h2>
+
+          <div class="field">
+            <label for="orig">Starting location</label>
+            <input id="orig" name="orig" type="text" placeholder="e.g. Taft Avenue, Manila" autocomplete="off">
+          </div>
+
+          <!-- Stops between the start and the destination (F6, max 3). form.js adds the rows. -->
+          <div id="stops-list" class="stops-list"></div>
+          <button id="add-stop-btn" class="btn-add-stop" type="button">+ Add stop</button>
+
+          <div class="field">
+            <label for="dest">Destination</label>
+            <input id="dest" name="dest" type="text" placeholder="e.g. Ortigas Center, Pasig" autocomplete="off">
+          </div>
+
+          <!-- Options (F2). Values must match what app.py expects. -->
+          <div class="field-row">
+            <div class="field">
+              <label for="unit">Units</label>
+              <select id="unit" name="unit">
+                <option value="k">Metric (km)</option>
+                <option value="m">English (miles)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="route-type">Route type</label>
+              <select id="route-type" name="routeType">
+                <option value="fastest">Fastest</option>
+                <option value="shortest">Shortest</option>
+                <option value="pedestrian">Walking</option>
+                <option value="bicycle">Bicycle</option>
+              </select>
+            </div>
+          </div>
+
+          <fieldset class="field avoid-group">
+            <legend>Avoid</legend>
+            <label class="check"><input id="avoid-tolls" type="checkbox" value="Toll Road"> Toll roads</label>
+            <label class="check"><input id="avoid-highways" type="checkbox" value="Limited Access"> Highways</label>
+          </fieldset>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="km-per-liter">Fuel efficiency <span class="optional">(km/L, optional)</span></label>
+              <input id="km-per-liter" name="kmPerLiter" type="number" min="0" step="0.1" placeholder="e.g. 12">
+            </div>
+
+            <div class="field">
+              <label for="fuel-price">Fuel price <span class="optional">(₱/L, optional)</span></label>
+              <input id="fuel-price" name="fuelPrice" type="number" min="0" step="0.01" placeholder="e.g. 65.00">
+            </div>
+          </div>
+          <p class="hint">Fill in the fuel fields to estimate fuel use and cost in pesos.</p>
+
+          <button id="submit-btn" class="btn-primary" type="submit">Get directions</button>
+        </form>
+
+        <!-- Messages and results. form.js scrolls to .results-column. -->
+        <div class="results-column">
+          <!-- Error box (hidden until there is an error) -->
+          <div id="error-box" class="error-box" role="alert" hidden></div>
+
+          <!-- Shown only until the first results appear (see .placeholder in style.css) -->
+          <div class="card placeholder glass">
+            <p>Enter a starting location and a destination, then press <strong>Get directions</strong>.</p>
+          </div>
+
+          <!-- Results (Angelo fills these in results.js) -->
+          <section id="results" aria-label="Trip results" hidden>
+            <div class="card glass">
+              <h2 class="card-title">Trip summary</h2>
+              <div id="summary"></div>
+              <div id="step-bars" class="bars" role="img" aria-label="Distance of each step"></div>
+            </div>
+
+            <div class="card glass">
+              <h2 class="card-title">Trip insights</h2>
+              <div id="insights"></div>
+              <div id="warnings"></div>
+            </div>
+          </section>
+        </div>
+
+        <footer class="site-footer">
+          Directions data from the MapQuest Directions API. Fuel cost and arrival time are estimates.
+        </footer>
+      </div>
+
+      <!-- Webex trip summary status (F9). results.js reads webexSent from the reply. -->
+      <div id="webex-card" class="card glass">
+        <span class="webex-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
+        </span>
+        <div class="webex-text">
+          <strong>Webex</strong>
+          <span id="webex-status" role="status">Trip summaries post to the team's Webex room</span>
+        </div>
       </div>
     </div>
-  </header>
 
-  <!-- Two columns on wide screens (form left, results right), one column on phones -->
-  <main class="container layout">
-    <!-- ===== Left column: trip form (Miguel wires it up in form.js) ===== -->
-    <form id="route-form" class="card form-card" novalidate>
-      <h2 class="card-title">Plan a trip</h2>
-
-      <div class="field">
-        <label for="orig">Starting location</label>
-        <input id="orig" name="orig" type="text" placeholder="e.g. Washington, D.C." autocomplete="off">
+    <!-- ===== Right column: actions, tabs and the route snapshot ===== -->
+    <div id="right-panel" class="panel">
+      <div class="panel-actions">
+        <button id="clear-history-btn" class="btn-clear pill-btn" type="button" title="Clear all recent trips" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>
+          Clear history
+        </button>
+        <button id="new-route-btn" class="pill-btn pill-dark" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          New route
+        </button>
       </div>
 
-      <!-- Stops between the start and the destination (F6, max 3). form.js adds the rows. -->
-      <div id="stops-list" class="stops-list"></div>
-      <button id="add-stop-btn" class="btn-add-stop" type="button">+ Add stop</button>
-
-      <div class="field">
-        <label for="dest">Destination</label>
-        <input id="dest" name="dest" type="text" placeholder="e.g. Baltimore, Md" autocomplete="off">
-      </div>
-
-      <!-- Options (F2). Values must match what app.py expects. -->
-      <div class="field-row">
-        <div class="field">
-          <label for="unit">Units</label>
-          <select id="unit" name="unit">
-            <option value="k">Metric (km)</option>
-            <option value="m">English (miles)</option>
-          </select>
+      <section class="card tabs-card glass" aria-label="Steps, history and compare">
+        <div class="segmented" role="tablist" aria-label="Trip details">
+          <button id="tab-steps" type="button" role="tab" aria-controls="panel-steps" aria-selected="false" tabindex="-1">Steps</button>
+          <button id="tab-history" type="button" role="tab" aria-controls="panel-history" aria-selected="true">History</button>
+          <button id="tab-compare" type="button" role="tab" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Compare</button>
         </div>
 
-        <div class="field">
-          <label for="route-type">Route type</label>
-          <select id="route-type" name="routeType">
-            <option value="fastest">Fastest</option>
-            <option value="shortest">Shortest</option>
-            <option value="pedestrian">Walking</option>
-            <option value="bicycle">Bicycle</option>
-          </select>
-        </div>
-      </div>
-
-      <fieldset class="field avoid-group">
-        <legend>Avoid</legend>
-        <label class="check"><input id="avoid-tolls" type="checkbox" value="Toll Road"> Toll roads</label>
-        <label class="check"><input id="avoid-highways" type="checkbox" value="Limited Access"> Highways</label>
-      </fieldset>
-
-      <div class="field-row">
-        <div class="field">
-          <label for="km-per-liter">Fuel efficiency <span class="optional">(km/L, optional)</span></label>
-          <input id="km-per-liter" name="kmPerLiter" type="number" min="0" step="0.1" placeholder="e.g. 12">
+        <!-- Steps (Angelo fills these in results.js) -->
+        <div id="panel-steps" class="tab-panel" role="tabpanel" aria-labelledby="tab-steps" tabindex="0" hidden>
+          <h2 class="card-title">Turn-by-turn directions</h2>
+          <p id="steps-empty" class="empty-note">Get directions to see the steps here.</p>
+          <div class="table-wrap" hidden>
+            <table id="steps-table" class="steps-table">
+              <thead>
+                <tr><th class="col-n">#</th><th>Instruction</th><th class="col-dist">Distance</th></tr>
+              </thead>
+              <tbody id="steps"></tbody>
+            </table>
+          </div>
         </div>
 
-        <div class="field">
-          <label for="fuel-price">Fuel price <span class="optional">(₱/L, optional)</span></label>
-          <input id="fuel-price" name="fuelPrice" type="number" min="0" step="0.01" placeholder="e.g. 65.00">
-        </div>
-      </div>
-      <p class="hint">Fill in the fuel fields to estimate fuel use and cost in pesos.</p>
-
-      <button id="submit-btn" class="btn-primary" type="submit">Get directions</button>
-    </form>
-
-    <!-- ===== Right column: messages, results and history ===== -->
-    <div class="results-column">
-      <!-- Error box (hidden until there is an error) -->
-      <div id="error-box" class="error-box" role="alert" hidden></div>
-
-      <!-- Shown only until the first results appear (see .placeholder in style.css) -->
-      <div class="card placeholder">
-        <p>Enter a starting location and a destination, then press <strong>Get directions</strong>.</p>
-      </div>
-
-      <!-- Results (Angelo fills these in results.js) -->
-      <section id="results" class="card" hidden>
-        <h2 class="card-title">Trip summary</h2>
-        <div id="summary"></div>
-        <div id="warnings"></div>
-
-        <!-- Route map (F7, Justine). results.js sets the src to /api/map?orig=...&dest=...
-             and shows the figure only after the image has loaded. -->
-        <figure id="map-box" class="route-map" hidden>
-          <img id="route-map" alt="Map of the route" width="800" height="480">
-        </figure>
-
-        <h2 class="card-title">Turn-by-turn directions</h2>
-        <div class="table-wrap">
-          <table id="steps-table" class="steps-table">
-            <thead>
-              <tr><th class="col-n">#</th><th>Instruction</th><th class="col-dist">Distance</th></tr>
-            </thead>
-            <tbody id="steps"></tbody>
-          </table>
+        <!-- Trip history (Miguel fills this in history.js) -->
+        <div id="panel-history" class="tab-panel" role="tabpanel" aria-labelledby="tab-history" tabindex="0">
+          <div class="card-heading">
+            <h2 class="card-title">Recent trips</h2>
+          </div>
+          <div id="history"></div>
         </div>
 
-        <!-- Compare fastest vs shortest (TKT-505). results.js asks POST /api/compare
-             and fills the table, which stays hidden until the reply arrives. -->
-        <p><button id="compare-btn" class="btn-add-stop" type="button">Compare fastest vs shortest</button></p>
-        <div class="table-wrap">
-          <table id="compare-table" class="steps-table" hidden>
-            <thead>
-              <tr><th>Measure</th><th>Fastest</th><th class="col-dist">Shortest</th></tr>
-            </thead>
-            <tbody id="compare-rows"></tbody>
-          </table>
+        <!-- Compare fastest vs shortest (TKT-505). results.js shows the button for driving trips,
+             asks POST /api/compare and fills the table, which stays hidden until the reply arrives. -->
+        <div id="panel-compare" class="tab-panel" role="tabpanel" aria-labelledby="tab-compare" tabindex="0" hidden>
+          <h2 class="card-title">Fastest vs shortest</h2>
+          <p id="compare-empty" class="empty-note">Get directions for a driving route (Fastest or Shortest) to compare it here.</p>
+          <button id="compare-btn" class="btn-add-stop" type="button" hidden>Compare fastest vs shortest</button>
+          <div class="table-wrap">
+            <table id="compare-table" class="steps-table" hidden>
+              <thead>
+                <tr><th>Measure</th><th>Fastest</th><th class="col-dist">Shortest</th></tr>
+              </thead>
+              <tbody id="compare-rows"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
-      <!-- Trip history (Miguel fills this in history.js) -->
-      <section class="card">
-        <div class="card-heading">
-          <h2 class="card-title">Recent trips</h2>
-          <button id="clear-history-btn" class="btn-clear" type="button" title="Clear all recent trips" hidden>Clear</button>
+      <!-- map.js puts Leaflet's + and - buttons here. Empty if Leaflet can't load. -->
+      <div id="zoom-slot" class="zoom-slot"></div>
+
+      <!-- Route map (F7, Justine). results.js sets the src to /api/map?orig=...&dest=...
+           and shows the card only after the image has loaded. It is also the only map
+           on the page if Leaflet can't load. -->
+      <section id="snapshot-card" class="card glass" aria-label="Route snapshot" hidden>
+        <div class="snapshot-heading">
+          <h2 class="card-title">Route snapshot</h2>
+          <button id="snapshot-expand-btn" class="icon-btn" type="button" aria-expanded="false"
+                  aria-label="Full size snapshot" title="Show the snapshot full size">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+          </button>
         </div>
-        <div id="history"></div>
+        <figure id="map-box" class="route-map" hidden>
+          <img id="route-map" alt="Map of the route" width="800" height="480">
+        </figure>
       </section>
     </div>
   </main>
 
-  <footer class="site-footer">
-    Directions data from the MapQuest Directions API. Fuel cost and arrival time are estimates.
-  </footer>
-
-  <!-- Order matters: form.js uses functions from results.js and history.js -->
+  <!-- Order matters: Leaflet, then map.js and layout.js (used by results.js and
+       history.js), then form.js, which uses functions from results.js and history.js. -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="{{ url_for('static', filename='js/map.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/layout.js') }}"></script>
   <script src="{{ url_for('static', filename='js/results.js') }}"></script>
   <script src="{{ url_for('static', filename='js/history.js') }}"></script>
   <script src="{{ url_for('static', filename='js/form.js') }}"></script>
