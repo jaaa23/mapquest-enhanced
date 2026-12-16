@@ -257,12 +257,22 @@ Success reply:
  "summary": {"from": "...", "stops": ["..."], "to": "...", "duration": "00:49:29", "distance": 61.32,
              "unit": "km", "fuelLiters": 5.11, "fuelCost": 332.15, "arrival": "03:45 PM"},
  "warnings": ["Toll roads", "Bridges"],
- "steps": [{"n": 1, "narrative": "Start out going north on ...", "distance": 1.28}]}
+ "steps": [{"n": 1, "narrative": "Start out going north on ...", "distance": 1.28}],
+ "map": {"shape": [[14.5995, 120.9842], [14.5764, 121.0851]],
+         "points": [{"label": "Start", "name": "Manila", "lat": 14.5995, "lng": 120.9842},
+                    {"label": "Stop 1", "name": "Makati", "lat": 14.5547, "lng": 121.0244},
+                    {"label": "Destination", "name": "Pasig", "lat": 14.5764, "lng": 121.0851}]}}
 ```
 `stops` is the cleaned list that was sent (`[]` when there are none). With stops, MapQuest
 returns one leg per part of the trip, and `steps` joins the steps of every leg into one
 numbered list. `fuelLiters`, `fuelCost` and `arrival` may be `null`. MapQuest no longer returns
 `fuelUsed`, so fuel is estimated as distance in km ÷ the car's km per liter.
+
+`map` (TKT-523) is for the interactive map. `shape` is the route line as `[lat, lng]` pairs, from
+MapQuest's `fullShape` option; a long route is thinned to at most 2000 points, keeping the first
+and the last. `points` holds the start, the stops in order and the destination, named as the user
+typed them; a place without coordinates is left out. If MapQuest sends no shape, both lists are
+empty and the reply is still `"ok": true`.
 
 Error reply (HTTP 400 or 502):
 ```json

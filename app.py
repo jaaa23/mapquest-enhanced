@@ -44,6 +44,9 @@ ALLOWED_AVOIDS = ("Toll Road", "Limited Access")
 # Most stops allowed between the start and the destination (F6).
 MAX_STOPS = 3
 
+# Most route line points sent to the interactive map (TKT-523). Long routes are thinned to this.
+MAX_SHAPE_POINTS = 2000
+
 app = Flask(__name__)
 
 # Friendly messages for MapQuest status codes.
@@ -231,7 +234,47 @@ def build_reply(orig, dest, route, data, unit, stops=None):
                 start=1,
             )
         ],
+        "map": build_map_data(orig, dest, route, stops),
     }
+
+
+def build_map_data(orig, dest, route, stops=None):
+    """Return {"shape", "points"} for the interactive map (TKT-523).
+
+    shape is the route line as [[lat, lng], ...]. points holds the start, the stops
+    in order and the destination, named as the user typed them.
+    Both lists are empty when MapQuest sends no shape; the directions still work.
+    """
+    flat = (route.get("shape") or {}).get("shapePoints") or []
+    # MapQuest sends one flat list: lat, lng, lat, lng, ...
+    shape = [[lat, lng] for lat, lng in zip(flat[::2], flat[1::2])]
+    if not shape:
+        return {"shape": [], "points": []}
+
+    stops = list(stops or [])
+    names = [orig, *stops, dest]
+    labels = ["Start", *(f"Stop {i}" for i in range(1, len(stops) + 1)), "Destination"]
+    # MapQuest lists the locations in the order we sent them. If the counts differ,
+    # a pin could get the wrong name, so no pins are sent.
+    locations = route.get("locations") or []
+    if len(locations) != len(names):
+        locations = []
+
+    points = []
+    for label, name, location in zip(labels, names, locations):
+        lat_lng = location.get("latLng") or {}
+        if "lat" in lat_lng and "lng" in lat_lng:
+            points.append({"label": label, "name": name,
+                           "lat": lat_lng["lat"], "lng": lat_lng["lng"]})
+    return {"shape": thin_shape(shape), "points": points}
+
+
+def thin_shape(shape, limit=MAX_SHAPE_POINTS):
+    """Return at most limit evenly spaced points, always keeping the first and the last."""
+    if len(shape) <= limit:
+        return shape
+    step = (len(shape) - 1) / (limit - 1)
+    return [shape[round(i * step)] for i in range(limit)]
 
 
 def to_number(value):
