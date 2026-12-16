@@ -91,10 +91,16 @@ function drawRoute(data) {
   fitRoute();
 }
 
+// A pin with its label always showing ("Start", "Stop 1", "Destination").
+// The tooltip adds the place name on hover or keyboard focus.
 function addPin(point) {
   if (!routeMap) return;
   const text = `${point.label}: ${point.name}`;
-  const icon = L.divIcon({ className: "map-pin", iconSize: [18, 18] });
+  const kind = { Start: "pin-start", Destination: "pin-destination" }[point.label] || "pin-stop";
+  const tag = document.createElement("span");
+  tag.className = "pin-label";
+  tag.textContent = point.label;
+  const icon = L.divIcon({ className: `map-pin ${kind}`, html: tag, iconSize: [18, 18] });
   const marker = L.marker([point.lat, point.lng], { icon }).addTo(routeLayer);
   // Leaflet reads a text tooltip as HTML. The name was typed by a user, so pass
   // an element filled with textContent instead.
@@ -121,8 +127,8 @@ function fitRoute() {
     right = window.innerWidth - document.getElementById("right-panel").getBoundingClientRect().left;
   }
   routeMap.fitBounds(routeLayer.getBounds(), {
-    paddingTopLeft: [left + 32, 40],
-    paddingBottomRight: [right + 32, 90], // 90: above the toolbar
+    paddingTopLeft: [left + 48, 60], // room for the pin labels
+    paddingBottomRight: [right + 48, 110], // 110: the labels, above the toolbar
     maxZoom: 16,
     animate: !prefersReducedMotion(),
   });
