@@ -22,6 +22,8 @@ enhancements.
 | F7 | Route map: the route drawn as a MapQuest static map image in the results | Justine | `mapquest_api.py`, `app.py`, `static/js/results.js` | Done (PR #19) |
 | F8 | Automated tests for the error paths and route options: missing location (611), network failure (502), option fallbacks, request URL parameters | Angelo | `tests/test_app.py`, `tests/test_mapquest_api.py` | Done (PR #22) |
 | F9 | Webex trip summary: posts every successful route to the team's Webex room | Jarrel | `webex_api.py`, `app.py` | Done (PR #20) |
+| TKT-502 | Jenkins pipeline: builds and tests every commit to `main` | Jarrel | `Jenkinsfile` | In review |
+| TKT-503 | Jenkins build notices: posts every build result to the team's Webex room | Jarrel | `ci_notify.py`, `Jenkinsfile` | In review |
 
 ## Progress so far
 
@@ -173,7 +175,9 @@ steps from every leg, history without stops), the route map (the image reply, th
 with its options and stops, error replies, the API key never reaching the browser), the Webex
 summary (sent only after a successful route, with its stops), the fastest vs shortest
 comparison (both route types asked for, the numbers of each, one failure returning the error
-format, no history saved and nothing sent to Webex), valid and invalid fuel inputs,
+format, no history saved and nothing sent to Webex), the Jenkins build notices (result icons,
+short commit and link, skipped without credentials, never failing a build), valid and invalid
+fuel inputs,
 both MapQuest duration fields, road-warning flags, newest-first history and CSV headers, route
 option unit conversion, defaults and URL parameters, successful history saving, invalid-route
 and missing-location errors, and network failures. For the live demo, also test one route with
@@ -208,6 +212,89 @@ the pull request.
 4. Run the same commands locally (see [Tests](#tests)), fix the problem and push again;
    the pipeline reruns automatically.
 
+### Jenkins pipeline (TKT-502)
+
+[`Jenkinsfile`](Jenkinsfile) runs the **same checks as GitHub Actions** on a Jenkins server on a
+team member's computer. Jenkins checks GitHub **every minute** (Poll SCM) and starts a build for
+each new commit on `main`. GitHub cannot send webhooks to a computer on a home network, so
+polling is used instead.
+
+| Stage | What it does |
+|-------|--------------|
+| Checkout | Jenkins checks out the commit and prints its hash (match it with GitHub). |
+| Install | Creates `.venv` and installs `requirements.txt` and flake8. |
+| Lint | flake8 with the same rules as `ci.yml` (`.venv` is skipped too). |
+| Test | `python -m unittest discover -s tests -v`; the report is saved as `test-results.txt`. |
+| JS syntax | `node --check` on every file in `static/js/`. |
+| Post | Prints and archives `test-results.txt`, then posts the result to Webex (TKT-503). |
+
+Every command has a Windows (`bat`) and a Linux/Mac (`sh`) form, so the same file works on both.
+A build stops after 10 minutes, and only one build runs at a time. Jenkins uses the Python and
+Node.js installed on its computer, so their versions can differ from GitHub Actions
+(Python 3.11, Node 20).
+
+**Run Jenkins locally (Windows):**
+
+1. Install **Java 21** (Eclipse Temurin JDK 21). Current Jenkins LTS versions need Java 21 or 25.
+2. Install **Jenkins LTS** with the Windows installer. Keep port 8080 and let it run as a service.
+3. Open <http://localhost:8080>, paste the password from
+   `C:\WINDOWS\system32\config\systemprofile\AppData\Local\Jenkins\.jenkins\secrets\initialAdminPassword`, choose
+   **Install suggested plugins** (includes Pipeline, Git and Credentials Binding) and create
+   an admin user. Jenkins runs as the LocalSystem service, so its home folder is under the
+   system profile. Open the file as administrator.
+4. Make sure **Git** and **Node.js** are installed for all users, and that **Python 3.11** is
+   installed. The Jenkins service does not see programs that are only on your own user PATH.
+   If the Install stage says Python was not found, add a global variable in **Manage Jenkins →
+   System → Global properties → Environment variables**: name `PYTHON`, value the full path to
+   `python.exe` (for example
+   `C:\Users\<you>\AppData\Local\Programs\Python\Python311\python.exe`). Python installed only
+   for one user is fine if `PYTHON` points to it.
+5. **New Item → Pipeline**, name `mapquest-enhanced`. Under **Pipeline** choose
+   **Pipeline script from SCM**, SCM **Git**, repository
+   `https://github.com/jaaa23/mapquest-enhanced.git`, branch `*/main`, script path `Jenkinsfile`.
+   Save, then click **Build Now** once (Jenkins reads the poll trigger from the first build).
+6. Push a commit to `main`. Within about a minute a new build starts by itself.
+
+### Jenkins build notices in Webex (TKT-503)
+
+At the end of every build, `ci_notify.py` posts the result to the same Webex room as the trip
+summaries:
+
+```
+✅ **Jenkins build #12 passed** · mapquest-enhanced
+Commit `abc1234` · [Open build](http://localhost:8080/job/mapquest-enhanced/12/)
+```
+
+The **Open build** link points to `localhost`, so it opens only on the Jenkins computer.
+
+A failed build shows ❌ and "failed"; an aborted or unstable build shows ⚠️. If Install fails
+before the Python environment is ready, no notice is sent; the console shows why.
+
+**Set it up:** in **Manage Jenkins → Credentials → System → Global credentials → Add
+Credentials**, add two **Secret text** credentials: ID `webex-token` with the bot token, and
+ID `webex-room-id` with the room ID (the same values as in `.env`, see
+[Webex trip summary](#webex-trip-summary-f9)). Jenkins hides them in the console log.
+
+If the credentials are missing or Webex is down, the notice is skipped and the build result
+does not change: the script always exits with code 0.
+
+**Test it without Jenkins** (uses your `.env`):
+
+```bash
+py ci_notify.py SUCCESS
+py ci_notify.py FAILURE
+```
+
+### GitHub Actions, Jenkins and CircleCI
+
+| | GitHub Actions | Jenkins | CircleCI |
+|---|---|---|---|
+| Where it runs | GitHub's servers | Our own computer (self-hosted) | CircleCI's servers |
+| Configuration | `.github/workflows/ci.yml` in the repo | `Jenkinsfile` in the repo, job set up in the Jenkins web page | `.circleci/config.yml` in the repo |
+| Starts a build | Every push and pull request (built into GitHub) | Polls GitHub every minute (or a webhook if Jenkins is reachable from the internet) | Every push (needs a CircleCI account linked to GitHub) |
+| Cost for this project | Free for public repositories | Free, but needs a computer that stays on | Free tier with monthly limits |
+| How we use it | The required `test` check that can block a merge | Builds every commit to `main` and posts the result to Webex | Not used |
+
 ## Entering locations
 
 Use the full name and the city. MapQuest may place a short name somewhere else, sometimes
@@ -227,6 +314,8 @@ without any error, so check that the route starts and ends where you expect.
 | `mapquest_api.py` | Builds the request URLs and calls MapQuest (directions and the route map image). No output. |
 | `insights.py` | Extra info from the route: warnings, arrival time, fuel cost, trip history. |
 | `webex_api.py` | Formats the trip summary and posts it to the team's Webex room (F9). Never raises. |
+| `ci_notify.py` | Posts a Jenkins build result to the team's Webex room (TKT-503). Never fails a build. |
+| `Jenkinsfile` | The Jenkins pipeline: the same checks as GitHub Actions on every commit to `main` (TKT-502). |
 | `config.py` | Loads the API key and the optional Webex settings from `.env`, and constants. |
 | `templates/index.html` | The page structure. |
 | `static/css/style.css` | The page styling. |
