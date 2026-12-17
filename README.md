@@ -453,5 +453,3 @@ We use GitHub flow:
 | Pituk, Carlos Jarrel | GitHub Admin / Integrator |
 | Sison, Justine Nicole | UI Lead / Presentation Lead / Recorder |
 | Ysibido, Angelo Kyan | QA Lead |
-
-Demo build check.
