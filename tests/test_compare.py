@@ -1,7 +1,4 @@
-"""Tests for POST /api/compare (TKT-505: fastest vs shortest route).
-
-MapQuest is mocked, so these tests need no API key and no internet.
-"""
+"""Tests for POST /api/compare (TKT-505: fastest vs shortest route)."""
 
 import os
 import tempfile
@@ -25,7 +22,6 @@ def fake_get_route(orig, dest, unit, route_type, avoids, stops):
 
 class CompareEndpointTests(unittest.TestCase):
     def setUp(self):
-        # Never post to the real Webex room, and keep the real history file untouched.
         self.send_summary = MagicMock(return_value=False)
         webex_patch = patch.object(app.webex_api, "send_trip_summary", self.send_summary)
         webex_patch.start()

@@ -9,7 +9,6 @@ import insights
 
 class DirectionsEndpointTests(unittest.TestCase):
     def setUp(self):
-        # Never post to the real Webex room, even if .env holds a real token.
         self.webex_patch = patch.object(app.webex_api, "send_trip_summary", MagicMock(return_value=False))
         self.webex_patch.start()
         self.addCleanup(self.webex_patch.stop)

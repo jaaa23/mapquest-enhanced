@@ -78,7 +78,7 @@ class InsightsTests(unittest.TestCase):
             history_path = os.path.join(directory, "history.csv")
             route = {"distance": 12.345, "formattedTime": "00:20:00"}
             with patch.object(insights, "HISTORY_FILE", history_path):
-                insights.clear_history()  # no file yet: nothing to do
+                insights.clear_history()
 
                 insights.save_trip("Manila", "Pasig", route)
                 insights.clear_history()

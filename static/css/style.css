@@ -1,34 +1,17 @@
-/*
-  style.css - Look of the page.
-  Owner: Justine (F3 - layout and styling)
-  Map-first glass dashboard: TKT-523
-
-  Sections:
-    1. Colors and fonts (change the theme here)
-    2. Page, brand bar and footer
-    3. Layout: full-screen map with floating panels, stacked on small screens
-    4. Cards, form fields and buttons
-    5. Results: error box, summary, insights, steps, history, snapshot, Webex
-    6. Shared classes for the JavaScript: .stat, .badge, .input-error, .loading
-    7. Phone tweaks and reduced motion
-
-  The classes in section 6 are listed in README.md ("Shared CSS classes").
-*/
-
 /* ===== 1. Colors and fonts ===== */
 :root {
-  --primary: #2b2e33;       /* charcoal: buttons, active segments, focus ring */
-  --primary-dark: #17191c;  /* button hover */
-  --bg: #c9d1da;            /* page background, seen while the map loads */
+  --primary: #2b2e33;
+  --primary-dark: #17191c;
+  --bg: #c9d1da;
   --card: #ffffff;
   --glass: rgba(255, 255, 255, 0.8);
   --border: #cfd6de;
   --divider: #e1e6eb;
-  --chip: #eef1f4;          /* chips, segmented tracks, hover */
+  --chip: #eef1f4;
   --text: #1f2328;
-  --muted: #59626d;         /* at least 4.5:1 on the glass and on --chip */
-  --amber: #e0a43a;         /* dots and bars only: too light for text */
-  --bar: #7390a5;           /* step chart */
+  --muted: #59626d;
+  --amber: #e0a43a;
+  --bar: #7390a5;
   --danger: #b42318;
   --danger-bg: #fdecea;
   --danger-border: #f5c2c0;
@@ -42,15 +25,13 @@
   --shadow: 0 8px 24px rgba(30, 40, 60, 0.1);
   --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --ease: 150ms ease;
-  --left-width: 300px;      /* 340px on wide screens, see section 3 */
-  --right-width: 300px;     /* 380px on wide screens */
+  --left-width: 300px;
+  --right-width: 300px;
 }
 
 /* ===== 2. Page, brand bar and footer ===== */
 * { box-sizing: border-box; }
 
-/* Make the hidden attribute win over any display rule below
-   (the JavaScript files show and hide elements with it). */
 [hidden] { display: none !important; }
 
 body {
@@ -64,13 +45,11 @@ body {
 
 button { font: inherit; color: inherit; cursor: pointer; }
 
-/* One visible focus ring for everything. The white gap keeps it clear on dark buttons. */
 :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
-/* The frosted look shared by every floating panel. */
 .glass {
   background: var(--glass);
   -webkit-backdrop-filter: blur(14px);
@@ -108,7 +87,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   white-space: nowrap;
 }
 
-/* Only for screen readers: the slim bar has room for one line. */
 .tagline {
   position: absolute;
   width: 1px;
@@ -119,7 +97,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   white-space: nowrap;
 }
 
-/* Its own light background, so the text stays readable over the map. */
 .site-footer {
   padding: 8px 14px;
   font-size: 12px;
@@ -132,18 +109,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ===== 3. Layout: the map fills the page, the panels float over it ===== */
 
-/* Small screens first: the map on top, then the panels stacked under it.
-   z-index 0 keeps Leaflet's own layers below the panels. */
 .map-area { position: relative; z-index: 0; height: 55vh; }
 #map { position: absolute; inset: 0; background: var(--bg); font-family: inherit; }
 
-/* "Light" basemap: soften the tiles only, not the route, the pins or the attribution. */
 .tiles-light { filter: grayscale(0.75) brightness(1.08) contrast(0.88); }
 
 .map-toolbar {
   position: absolute;
-  z-index: 1000;  /* above Leaflet's layers */
-  bottom: 28px;   /* above the attribution */
+  z-index: 1000;
+  bottom: 28px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -154,14 +128,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .map-toolbar .segmented { box-shadow: var(--shadow); }
 
-/* The attribution sits at the bottom center, where no panel can cover it. */
 .map-area .leaflet-bottom.leaflet-left {
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
 }
 
-/* White dot with a soft white halo; the shadows keep both visible on pale tiles. */
 .map-pin {
   background: #fff;
   border-radius: 50%;
@@ -179,7 +151,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: 0 2px 10px rgba(30, 40, 60, 0.35);
 }
 
-/* The colored center and the label tell the pins apart. */
 .map-pin { --pin: var(--amber); }
 .map-pin.pin-start { --pin: #2e9e62; }
 .map-pin.pin-destination { --pin: var(--danger); }
@@ -207,7 +178,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: var(--shadow);
 }
 
-/* Above the pin, so both labels show on a round trip that ends where it starts. */
 .pin-start .pin-label { top: auto; bottom: calc(100% + 13px); }
 
 .map-area .leaflet-tooltip {
@@ -225,8 +195,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .map-area .leaflet-tooltip-left::before { border-left-color: var(--primary); }
 .map-area .leaflet-tooltip-right::before { border-right-color: var(--primary); }
 
-/* Leaflet's + and - buttons. map.js puts them here so the panels can't cover them.
-   On small screens they go back onto the map, above its toolbar. */
 .zoom-slot { position: absolute; z-index: 5; top: calc(55vh - 116px); right: 12px; }
 .zoom-slot:empty { display: none; }
 
@@ -262,26 +230,21 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .panel-body,
 .results-column,
 #results { display: flex; flex-direction: column; gap: 12px; }
-.results-column { min-width: 0; }  /* lets long names shrink instead of overflowing */
+.results-column { min-width: 0; }
 
 .panel-actions { display: flex; gap: 8px; }
 .panel-actions > button { flex: 1; }
 
-/* "Map only" button: keep the brand bar, the zoom buttons and the map.
-   !important, so no display rule below can bring a panel back. */
 .panels-hidden .panel > :not(.brand-bar, .zoom-slot) { display: none !important; }
 
-/* Leaflet did not load: no map layer, just the static snapshot. */
 .no-leaflet .map-area { display: none; }
 
-/* Wide screens: full-screen map, one floating column on each side. */
 @media (min-width: 900px) {
   .map-area { position: fixed; inset: 0; height: auto; }
 
   .panel { position: fixed; z-index: 10; }
   .panel > * { flex: none; }
 
-  /* Left column: one scroll for all of it. The right padding holds the slim scrollbar. */
   #left-panel {
     top: 0;
     bottom: 0;
@@ -293,10 +256,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
     scrollbar-color: rgba(43, 46, 51, 0.4) transparent;
   }
   #left-panel > * { width: var(--left-width); }
-  .panels-hidden #left-panel { bottom: auto; }  /* don't block the map under the brand bar */
+  .panels-hidden #left-panel { bottom: auto; }
 
-  /* Right column: lets clicks through to the map; only what is inside it reacts.
-     The tabs card scrolls inside itself when its list is long. */
   #right-panel {
     top: 16px;
     bottom: 16px;
@@ -311,13 +272,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .tabs-card > .segmented { flex: none; }
   .tab-panel { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(43, 46, 51, 0.4) transparent; }
 
-  /* Pinned to the bottom of their columns. */
   #webex-card,
   .zoom-slot { margin-top: auto; }
   .zoom-slot { position: static; align-self: flex-end; }
   #snapshot-card:not(.expanded) { width: 240px; align-self: flex-end; }
 
-  /* No interactive map: give the static one the space between the columns. */
   .no-leaflet #snapshot-card:not(.expanded) {
     position: fixed;
     top: 16px;
@@ -336,7 +295,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ===== 4. Cards, form fields and buttons ===== */
 .card { padding: 16px; }
 
-/* A card that is not glass (for example one added by another feature). */
 .card:not(.glass) {
   background: var(--card);
   border: 1px solid var(--divider);
@@ -353,7 +311,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .card-title:not(:first-child) { margin-top: 20px; }
 
-/* Heading with something beside it. */
 .card-heading {
   display: flex;
   align-items: center;
@@ -370,7 +327,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  align-items: end;  /* keeps the inputs level when one label wraps to two lines */
+  align-items: end;
 }
 
 label {
@@ -440,7 +397,6 @@ label.check input {
   accent-color: var(--primary);
 }
 
-/* Stops between the start and the destination (F6). form.js builds each .stop-row. */
 .stop-row { display: flex; gap: 8px; align-items: center; }
 .stop-row input { flex: 1; min-width: 0; }
 
@@ -495,7 +451,6 @@ label.check input {
 .btn-primary:hover { background: var(--primary-dark); }
 .btn-primary:disabled { background: #666b73; cursor: not-allowed; }
 
-/* White pill with a thin border; add .pill-dark for the charcoal one. */
 .pill-btn,
 .btn-clear {
   display: inline-flex;
@@ -561,8 +516,6 @@ label.check input {
 
 .pill-btn svg { width: 16px; height: 16px; }
 
-/* Segmented control: a light gray track with the active segment in charcoal.
-   Used by the tabs (aria-selected) and by Light | Streets (aria-pressed). */
 .segmented {
   display: flex;
   gap: 2px;
@@ -592,7 +545,6 @@ label.check input {
 .tabs-card > .segmented { margin-bottom: 14px; }
 .tabs-card > .segmented > button { flex: 1; }
 
-/* The form, collapsed to one line after a search: "Manila → Pasig  [Edit]". */
 #form-summary {
   display: flex;
   align-items: center;
@@ -619,7 +571,6 @@ label.check input {
   box-shadow: var(--shadow);
 }
 
-/* Warning icon added by CSS, so results.js can keep using textContent. */
 .error-box::before {
   content: "!";
   flex-shrink: 0;
@@ -634,7 +585,6 @@ label.check input {
   font-size: 12px;
 }
 
-/* Hint shown before the first search; hidden once #results is visible. */
 .placeholder {
   padding: 12px 16px;
   font-size: 13px;
@@ -648,7 +598,6 @@ label.check input {
 
 .empty-note { margin: 0; color: var(--muted); }
 
-/* Trip summary: route, big distance, chips and the step chart. */
 #summary { text-align: center; }
 #summary p { margin: 0; overflow-wrap: anywhere; }
 #summary p:first-child { font-size: 13px; color: var(--muted); }
@@ -672,7 +621,6 @@ label.check input {
   border-radius: 999px;
 }
 
-/* Step distances: results.js sets each bar's height. */
 .bars {
   display: flex;
   align-items: flex-end;
@@ -692,7 +640,6 @@ label.check input {
 
 .bar:hover { background: var(--primary); }
 
-/* Road warnings, as colored segments with labels. */
 #warnings {
   display: flex;
   flex-wrap: wrap;
@@ -704,7 +651,6 @@ label.check input {
 
 #warnings p { margin: 0; color: var(--warn); }
 
-/* Route snapshot (F7): the static map, as a thumbnail. */
 .route-map {
   margin: 0;
   border-radius: var(--radius-small);
@@ -723,7 +669,6 @@ label.check input {
 .snapshot-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .snapshot-heading .card-title { margin: 0; font-size: 13px; }
 
-/* Full size, over everything. */
 #snapshot-card.expanded {
   position: fixed;
   z-index: 30;
@@ -736,7 +681,6 @@ label.check input {
   background: #fff;
 }
 
-/* Long direction lists scroll sideways on very small screens instead of breaking the page. */
 .table-wrap { overflow-x: auto; }
 
 .steps-table {
@@ -764,11 +708,9 @@ label.check input {
 .steps-table tbody tr { transition: background var(--ease); }
 .steps-table tbody tr:hover { background: var(--chip); }
 
-/* Step number column */
 .steps-table .col-n { width: 34px; }
 .steps-table td:first-child { font-weight: 600; }
 
-/* Distance column: right-aligned and never wrapped */
 .steps-table .col-dist,
 .steps-table td:last-child {
   text-align: right;
@@ -776,7 +718,6 @@ label.check input {
   color: var(--muted);
 }
 
-/* Compare tab (TKT-505): a full-width pill button, then one column of numbers per route. */
 #compare-btn {
   width: 100%;
   min-height: 40px;
@@ -795,7 +736,6 @@ label.check input {
 #compare-table td { color: var(--text); font-variant-numeric: tabular-nums; }
 #compare-table td:first-child { font-weight: 500; color: var(--muted); }
 
-/* Recent trips: history.js builds one button per trip. */
 #history { color: var(--muted); }
 #history-table { list-style: none; margin: 0; padding: 0; }
 #history-table li + li { border-top: 1px solid var(--divider); }
@@ -840,7 +780,6 @@ label.check input {
 .trip-to { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trip-to { text-align: right; }
 
-/* Filled dot, dotted line, car, dotted line, hollow dot. */
 .trip-path { flex: 1; min-width: 60px; display: flex; align-items: center; gap: 3px; }
 .trip-path svg { flex: none; width: 16px; height: 16px; fill: var(--primary); }
 .trip-path::before,
@@ -857,7 +796,6 @@ label.check input {
 
 .trip-meta { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
 
-/* Webex status, as a small chip: round icon, name, status. */
 #webex-card {
   display: flex;
   align-items: center;
@@ -880,17 +818,11 @@ label.check input {
 .webex-text strong { display: block; font-weight: 600; }
 #webex-status { font-size: 12px; color: var(--muted); }
 
-/* "Sent to Webex" (TKT-504): a slimmer badge with a dot, so the card keeps its height. */
 #webex-badge { gap: 6px; margin-top: 2px; padding: 0 9px; }
 #webex-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
 
 /* ===== 6. Shared classes for the JavaScript ===== */
 
-/* .stat - one big number with a small label (F4).
-   Put several inside a .stats container:
-     <div class="stats">
-       <div class="stat"><span class="stat-value">5.11 L</span><span class="stat-label">Estimated fuel</span></div>
-     </div> */
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
@@ -918,9 +850,6 @@ label.check input {
   color: var(--muted);
 }
 
-/* .badge - small colored tag, e.g. road warnings (F4).
-   Default is amber (warning). Add .badge-info or .badge-ok for other colors:
-     <span class="badge">Toll roads</span> */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -939,7 +868,6 @@ label.check input {
 .badge-info { color: #1b4f72; background: #e3eef8; border-color: #b8d2ea; }
 .badge-ok   { color: var(--ok); background: var(--ok-bg); border-color: #b5dfc5; }
 
-/* .badge.segment - the same tag as a label over a colored bar (the insights card). */
 .badge.segment {
   --segment: #d9b26b;
   flex: 1 1 84px;
@@ -962,8 +890,6 @@ label.check input {
 .badge.segment:nth-child(4n + 4) { --segment: #b5a3dc; }
 .badge.segment.badge-ok { --segment: #8fd694; }
 
-/* .input-error - add to an input or select that failed a check (F1).
-   Optional message under it: <p class="error-text">Please enter a destination.</p> */
 input.input-error,
 select.input-error,
 input.input-error:focus,
@@ -982,9 +908,6 @@ select.input-error:focus { box-shadow: 0 0 0 2px var(--danger); }
   color: var(--danger);
 }
 
-/* .loading - add while waiting for the server (F1).
-   On the button it shows a spinner; also disable the button so it can't be clicked twice.
-   On any other element (e.g. #results or #history) it fades the old content. */
 .loading {
   cursor: progress;
   pointer-events: none;
@@ -1018,7 +941,6 @@ button.loading::before {
 @media (max-width: 600px) {
   .panel { padding: 12px; }
 
-  /* Bigger touch targets; 16px text stops iPhones from zooming into inputs. */
   input[type="text"],
   input[type="number"],
   select { height: 44px; font-size: 16px; }
@@ -1028,12 +950,10 @@ button.loading::before {
   .segmented > button { min-height: 38px; }
 }
 
-/* Two fuel / option fields side by side get too narrow on the smallest phones. */
 @media (max-width: 360px) {
   .field-row { grid-template-columns: 1fr; gap: 0; }
 }
 
-/* map.js turns off Leaflet's own animations too. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

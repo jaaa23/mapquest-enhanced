@@ -1,11 +1,4 @@
-"""
-insights.py - Extra trip information computed from the API reply.
-
-Owner: Angelo (Feature F4 - trip insights)
-
-The helpers in this module estimate fuel information, summarize route
-warnings, and persist recent trips for the history endpoint.
-"""
+"""insights.py - Extra trip information computed from the API reply."""
 
 import csv
 import math

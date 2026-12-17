@@ -1,23 +1,7 @@
-/*
-  history.js - Shows the most recent trips under "Recent trips".
-  Owner: Miguel (F1 - form, input checks and history)
-
-  Data comes from GET /api/history (see README.md, "API contract").
-  Clicking a trip (or pressing Enter on it) gets its directions again,
-  using planAgain() from form.js.
-  The Clear history button deletes every saved trip through DELETE /api/history.
-  It is disabled while there is nothing to clear.
-
-  Always use textContent (not innerHTML) for trip text, because the
-  locations were typed by a user.
-*/
-
 const clearBtn = document.getElementById("clear-history-btn");
 
-// Most rows the History tab has room for. The server may send fewer.
 const MAX_HISTORY_ROWS = 7;
 
-// Small car for the middle of the dotted line. Fixed markup, with no trip text in it.
 const CAR_ICON =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11l1.5-4.5A2 2 0 0 1 8.4 5h7.2a2 2 0 0 1 1.9 1.5L19 11' +
   'a2 2 0 0 1 2 2v5h-3v-2H6v2H3v-5a2 2 0 0 1 2-2zm2.2 0h9.6l-1-3.5H8.2z"/></svg>';
@@ -49,7 +33,6 @@ function setHasTrips(value) {
   clearBtn.disabled = !value;
 }
 
-// Ask first, because cleared trips can't be brought back.
 async function clearHistory() {
   if (!confirm("Clear all recent trips? This can't be undone.")) return;
 
@@ -64,16 +47,14 @@ async function clearHistory() {
     }
     message = data.message || message;
   } catch (err) {
-    // Keep the "still running" message above.
   } finally {
     clearBtn.disabled = !hasTrips;
   }
   showHistoryError(message);
 }
 
-// Show a message under the trips, keeping the list and any results on screen.
 function showHistoryError(message) {
-  selectTab("history"); // the button is outside the tabs, so make sure the message is seen
+  selectTab("history");
   const box = document.getElementById("history");
   let note = box.querySelector(".error-text");
   if (!note) {
@@ -84,8 +65,6 @@ function showHistoryError(message) {
   note.textContent = message;
 }
 
-// Build the list of trips (newest first, as the server sends them).
-// Each row is a button, so the mouse and the keyboard both work.
 function buildHistoryList(trips) {
   const list = document.createElement("ul");
   list.id = "history-table";
@@ -126,5 +105,4 @@ function addSpan(container, className, text) {
 
 clearBtn.addEventListener("click", clearHistory);
 
-// Load the history once when the page opens.
 loadHistory();

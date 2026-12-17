@@ -32,7 +32,6 @@ class WebexDirectionsTests(unittest.TestCase):
     """POST /api/directions with send_trip_summary mocked: it never reaches Webex."""
 
     def setUp(self):
-        # Never post to the real Webex room, even if .env holds a real token.
         self.send_summary = MagicMock(return_value=False)
         self.webex_patch = patch.object(app.webex_api, "send_trip_summary", self.send_summary)
         self.webex_patch.start()
@@ -62,7 +61,6 @@ class WebexDirectionsTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.send_summary.assert_called_once()
         summary = self.send_summary.call_args.args[0]
-        # The cleaned stops from read_stops, the same ones the page gets.
         self.assertEqual(summary["stops"], ["Makati", "Taguig"])
         self.assertEqual(summary, response.get_json()["summary"])
         self.assertEqual(webex_api.format_trip_message(summary).splitlines()[0],
@@ -94,7 +92,6 @@ class WebexDirectionsTests(unittest.TestCase):
         self.assertIs(response.get_json()["webexSent"], True)
 
     def test_webex_sent_is_false_when_webex_is_not_configured(self):
-        # Use the real send_trip_summary with empty settings: no network call is made.
         self.webex_patch.stop()
         with patch.object(webex_api, "WEBEX_TOKEN", ""), \
                 patch.object(webex_api.requests, "post") as mock_post:
@@ -127,7 +124,6 @@ class WebexDirectionsTests(unittest.TestCase):
         self.send_summary.assert_not_called()
 
     def test_webex_error_does_not_change_the_directions_reply(self):
-        # A fixed arrival time, so both replies are the same even if the minute changes.
         with patch.object(insights, "arrival_time", return_value="03:45 PM"):
             normal = self.post_directions()
             self.send_summary.side_effect = Exception("Webex bug")

@@ -1,7 +1,4 @@
-"""Tests for multiple stops (F6, TKT-405).
-
-get_route is mocked, so these need no API key and no internet.
-"""
+"""Tests for multiple stops (F6, TKT-405)."""
 
 import os
 import tempfile
@@ -44,7 +41,6 @@ class BuildUrlStopsTests(unittest.TestCase):
 
 class DirectionsStopsTests(unittest.TestCase):
     def setUp(self):
-        # Never post to the real Webex room (F9), even if .env holds a real token.
         webex_patch = patch.object(app.webex_api, "send_trip_summary", MagicMock(return_value=False))
         webex_patch.start()
         self.addCleanup(webex_patch.stop)
@@ -64,7 +60,6 @@ class DirectionsStopsTests(unittest.TestCase):
         })
 
     def test_stops_reach_mapquest_in_order_and_appear_in_the_url(self):
-        # Let build_url make the real URL so the test checks what MapQuest would receive.
         urls = []
 
         def fake_get_route(orig, dest, unit, route_type, avoids, stops):

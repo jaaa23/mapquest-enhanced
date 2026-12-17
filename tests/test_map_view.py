@@ -1,7 +1,4 @@
-"""Tests for the interactive map data in the directions reply (TKT-523).
-
-MapQuest is mocked in every test, so they need no API key and no internet.
-"""
+"""Tests for the interactive map data in the directions reply (TKT-523)."""
 
 import os
 import tempfile
@@ -13,7 +10,6 @@ import app
 import insights
 import mapquest_api
 
-# A flat MapQuest shape: lat, lng, lat, lng, ...
 FLAT_SHAPE = [14.5995, 120.9842, 14.5547, 121.0244, 14.5764, 121.0851]
 EMPTY_MAP = {"shape": [], "points": []}
 
@@ -51,7 +47,6 @@ class FullShapeUrlTests(unittest.TestCase):
 
 class MapDataTests(unittest.TestCase):
     def setUp(self):
-        # Never post to the real Webex room (F9), even if .env holds a real token.
         webex_patch = patch.object(app.webex_api, "send_trip_summary", MagicMock(return_value=False))
         webex_patch.start()
         self.addCleanup(webex_patch.stop)
@@ -116,7 +111,7 @@ class MapDataTests(unittest.TestCase):
                          [("Start", "Manila"), ("Destination", "Pasig")])
 
     def test_unexpected_number_of_locations_gives_no_points(self):
-        reply = self.post(fake_route(), stops=["Makati"])  # 3 places, but only 2 locations
+        reply = self.post(fake_route(), stops=["Makati"])
 
         self.assertEqual(reply["map"]["points"], [])
         self.assertEqual(len(reply["map"]["shape"]), 3)
@@ -143,7 +138,7 @@ class MapDataTests(unittest.TestCase):
                 self.assertEqual(shape[0], [0, 0.5])
                 self.assertEqual(shape[-1], [count - 1, count - 0.5])
                 lats = [lat for lat, _lng in shape]
-                self.assertEqual(lats, sorted(set(lats)))  # in order, with no repeats
+                self.assertEqual(lats, sorted(set(lats)))
 
     def test_shape_at_the_limit_is_not_thinned(self):
         shape = self.post(fake_route(shape={"shapePoints": flat_shape(2000)}))["map"]["shape"]
@@ -151,7 +146,6 @@ class MapDataTests(unittest.TestCase):
         self.assertEqual(shape, [[i, i + 0.5] for i in range(2000)])
 
     def test_api_key_is_never_in_the_reply(self):
-        # Mock one level lower, so the real URL with the key is built.
         mapquest_reply = Mock(status_code=200)
         mapquest_reply.json.return_value = {"info": {"statuscode": 0}, "route": fake_route()}
         with patch.object(mapquest_api, "API_KEY", "SECRET-TEST-KEY"), \

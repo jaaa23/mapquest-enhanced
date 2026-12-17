@@ -1,9 +1,4 @@
-"""Tests for the route map (F7, owner: Justine).
-
-MapQuest is mocked in every test, so they need no API key and no internet.
-GET /api/map first asks for the route (app.get_route), then for the image
-(mapquest_api.requests.get), so both are mocked.
-"""
+"""Tests for the route map (F7, owner: Justine)."""
 
 import unittest
 import urllib.parse

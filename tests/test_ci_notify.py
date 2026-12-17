@@ -1,8 +1,4 @@
-"""Tests for ci_notify.py (TKT-503): Jenkins build notices in Webex.
-
-Every Webex call is mocked, and the token and room ID are patched, so these
-tests never post to the real room even when a developer's .env has a token.
-"""
+"""Tests for ci_notify.py (TKT-503): Jenkins build notices in Webex."""
 
 import unittest
 from unittest.mock import MagicMock, patch

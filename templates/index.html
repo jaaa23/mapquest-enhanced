@@ -5,16 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#c9d1da">
   <title>Route Analyzer</title>
-  <!--
-    Page layout. Owner: Justine (F3 - layout and styling)
-    Map-first dashboard (TKT-523): a full-screen Leaflet map with floating panels.
-    IMPORTANT: the id="..." names below are used by the JavaScript files.
-    You can move, wrap and style elements freely, but keep every id.
-    The full list is in README.md ("Page element IDs").
-    Shared CSS classes for the JavaScript (.stat, .badge, .input-error, .loading)
-    are listed in README.md ("Shared CSS classes").
-  -->
-  <!-- Leaflet 1.9.4, pinned. The browser rejects the file if it does not match the hash. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -37,7 +27,6 @@
     <div id="left-panel" class="panel">
       <header class="site-header brand-bar glass">
         <div class="header-inner">
-          <!-- Map pin icon (decorative) -->
           <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/>
           </svg>
@@ -57,14 +46,11 @@
       </header>
 
       <div class="panel-body">
-        <!-- The form collapsed to one line: "Manila → Pasig [Edit]". layout.js shows it
-             whenever the form is hidden, and results.js fills in the two places. -->
         <div id="form-summary" class="card glass" hidden>
           <div class="form-summary-text"><span>Plan a trip</span></div>
           <button id="edit-route-btn" class="pill-btn" type="button" aria-controls="route-form" aria-label="Edit the trip">Edit</button>
         </div>
 
-        <!-- Trip form (Miguel wires it up in form.js) -->
         <form id="route-form" class="card form-card glass" novalidate>
           <h2 class="card-title">Plan a trip</h2>
 
@@ -73,7 +59,6 @@
             <input id="orig" name="orig" type="text" placeholder="e.g. Taft Avenue, Manila" autocomplete="off">
           </div>
 
-          <!-- Stops between the start and the destination (F6, max 3). form.js adds the rows. -->
           <div id="stops-list" class="stops-list"></div>
           <button id="add-stop-btn" class="btn-add-stop" type="button">+ Add stop</button>
 
@@ -82,7 +67,6 @@
             <input id="dest" name="dest" type="text" placeholder="e.g. Ortigas Center, Pasig" autocomplete="off">
           </div>
 
-          <!-- Options (F2). Values must match what app.py expects. -->
           <div class="field-row">
             <div class="field">
               <label for="unit">Units</label>
@@ -125,17 +109,13 @@
           <button id="submit-btn" class="btn-primary" type="submit">Get directions</button>
         </form>
 
-        <!-- Messages and results. form.js scrolls to .results-column. -->
         <div class="results-column">
-          <!-- Error box (hidden until there is an error) -->
           <div id="error-box" class="error-box" role="alert" hidden></div>
 
-          <!-- Shown only until the first results appear (see .placeholder in style.css) -->
           <div class="card placeholder glass">
             <p>Enter a starting location and a destination, then press <strong>Get directions</strong>.</p>
           </div>
 
-          <!-- Results (Angelo fills these in results.js) -->
           <section id="results" aria-label="Trip results" hidden>
             <div class="card glass">
               <h2 class="card-title">Trip summary</h2>
@@ -156,7 +136,6 @@
         </footer>
       </div>
 
-      <!-- Webex trip summary status (F9). results.js reads webexSent from the reply. -->
       <div id="webex-card" class="card glass">
         <span class="webex-icon">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg>
@@ -188,7 +167,6 @@
           <button id="tab-compare" type="button" role="tab" aria-controls="panel-compare" aria-selected="false" tabindex="-1">Compare</button>
         </div>
 
-        <!-- Steps (Angelo fills these in results.js) -->
         <div id="panel-steps" class="tab-panel" role="tabpanel" aria-labelledby="tab-steps" tabindex="0" hidden>
           <h2 class="card-title">Turn-by-turn directions</h2>
           <p id="steps-empty" class="empty-note">Get directions to see the steps here.</p>
@@ -202,7 +180,6 @@
           </div>
         </div>
 
-        <!-- Trip history (Miguel fills this in history.js) -->
         <div id="panel-history" class="tab-panel" role="tabpanel" aria-labelledby="tab-history" tabindex="0">
           <div class="card-heading">
             <h2 class="card-title">Recent trips</h2>
@@ -210,8 +187,6 @@
           <div id="history"></div>
         </div>
 
-        <!-- Compare fastest vs shortest (TKT-505). results.js shows the button for driving trips,
-             asks POST /api/compare and fills the table, which stays hidden until the reply arrives. -->
         <div id="panel-compare" class="tab-panel" role="tabpanel" aria-labelledby="tab-compare" tabindex="0" hidden>
           <h2 class="card-title">Fastest vs shortest</h2>
           <p id="compare-empty" class="empty-note">Get directions for a driving route (Fastest or Shortest) to compare it here.</p>
@@ -227,12 +202,8 @@
         </div>
       </section>
 
-      <!-- map.js puts Leaflet's + and - buttons here. Empty if Leaflet can't load. -->
       <div id="zoom-slot" class="zoom-slot"></div>
 
-      <!-- Route map (F7, Justine). results.js sets the src to /api/map?orig=...&dest=...
-           and shows the card only after the image has loaded. It is also the only map
-           on the page if Leaflet can't load. -->
       <section id="snapshot-card" class="card glass" aria-label="Route snapshot" hidden>
         <div class="snapshot-heading">
           <h2 class="card-title">Route snapshot</h2>
@@ -248,8 +219,6 @@
     </div>
   </main>
 
-  <!-- Order matters: Leaflet, then map.js and layout.js (used by results.js and
-       history.js), then form.js, which uses functions from results.js and history.js. -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="{{ url_for('static', filename='js/map.js') }}"></script>
